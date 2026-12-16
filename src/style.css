@@ -1,21 +1,26 @@
 :root {
-  /* Citrus palette, flat colours only (no gradients). */
-  --bg: #fff8ea;        /* cream */
-  --card: #ffffff;
-  --text: #1f1a14;      /* espresso */
-  --muted: #6e6253;
-  --accent: #f26b0f;    /* tangerine */
+  /* Warm film-still palette chosen by Fontana. Flat colours only, no gradients.
+     Source swatches: 6C604D C2474A C07F56 C23928 D19872 EC7687 662D10 644F29 86735E A86F4B */
+  --bg: #f6ebe1;        /* pale tint of D19872 */
+  --card: #fffaf5;
+  --text: #2e1a10;      /* espresso, darker than 662D10 for body text */
+  --head-ink: #662d10;  /* 662D10 for headings */
+  --muted: #6c604d;     /* 6C604D */
+  --accent: #c23928;    /* C23928 brick red */
   --accent-ink: #ffffff;
-  --sun: #ffc22e;       /* sunshine */
-  --lime: #9cc93a;      /* lime */
-  --soft: #ffeedd;      /* tangerine tint */
-  --sun-tint: #fff3c7;  /* sunshine tint */
-  --mint: #eef6d8;      /* lime tint */
-  --pos: #4a8a10;       /* deep lime, for text */
-  --neg: #d9432f;       /* blood orange, for text */
-  --border: #f1e4cc;
-  --track: #f5ecdc;     /* empty bar / ring track */
-  --shadow: 0 1px 0 #f1e4cc;
+  --rose: #c2474a;      /* C2474A */
+  --sun: #d19872;       /* D19872 tan, carbs */
+  --lime: #644f29;      /* 644F29 olive brown, fat */
+  --clay: #c07f56;      /* C07F56 */
+  --pink: #ec7687;      /* EC7687 soft accent */
+  --soft: #f5dcd5;      /* tint of C2474A */
+  --sun-tint: #f2e1d2;  /* tint of D19872 */
+  --mint: #e9e2d2;      /* tint of 644F29 */
+  --pos: #644f29;
+  --neg: #c23928;
+  --border: #e8d5c4;
+  --track: #eee0d2;
+  --shadow: none;
   color-scheme: light;
 }
 
@@ -398,3 +403,28 @@ h1, h2, h3, .brand { letter-spacing: -0.01em; }
 .chart .line { stroke: var(--accent); }
 .chart .dot { fill: var(--accent); }
 .card { box-shadow: none; }
+
+/* film-still palette details */
+h1, h2, h3, #date-label, .routine strong { color: var(--head-ink); }
+.macro.protein .bar div, #s-protein-bar { background: var(--rose); }
+.macro.carbs .bar div { background: var(--sun); }
+.macro.fat .bar div { background: var(--lime); }
+#ring[data-state="hit"] .ring-fg { stroke: var(--lime); }
+.wbar.pos { background: var(--lime); }
+.wbar.neg { background: var(--rose); }
+.wk.done { background: var(--clay); color: #fff; }
+.wk.done .wk-day { color: #fff; }
+.tag.glutes { background: #f9d3d9; }
+.tag.shoulders { background: var(--sun-tint); }
+.stat:nth-child(1) { background: var(--mint); }
+.stat:nth-child(2) { background: var(--soft); }
+.stat:nth-child(3) { background: var(--sun-tint); }
+.stat:nth-child(4) { background: #efe4da; }
+.recurring-btn { background: var(--clay); border-color: var(--clay); color: #fff; }
+.adder > summary { border-color: #e3b9a7; }
+.timer-btn { border-color: #e3b9a7; }
+.timer { background: var(--accent); }
+.timer[data-type="rest"] { background: var(--lime); }
+.monogram { background: var(--accent); }
+.sync-dot { background: var(--lime); }
+.toast { background: var(--head-ink); }
