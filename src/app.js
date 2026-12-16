@@ -27,6 +27,7 @@ import {
   finisherMinutes,
   scheduledSession,
   findExercise,
+  ROUTINES,
 } from './plan.js';
 import { restPhases, intervalPhases, phaseAt, formatClock } from './timer.js';
 import { lineChart } from './chart.js';
@@ -258,8 +259,9 @@ function renderBody() {
 // ---- workout plan ----------------------------------------------------------
 
 function currentPlanDay() {
+  const savedDay = state.sessions[date]?.day;
   return (
-    state.sessions[date]?.day ??
+    (PLAN.days[savedDay] ? savedDay : null) ??
     planDay ??
     scheduledSession(weekdayOf(date)) ??
     nextPlanDay(Object.fromEntries(Object.entries(state.sessions).filter(([d]) => d < date)))
@@ -316,7 +318,7 @@ function chosenExercises(key) {
 }
 
 function chosenFinisher() {
-  const saved = state.sessions[date];
+  const saved = PLAN.days[state.sessions[date]?.day] ? state.sessions[date] : null;
   if (saved && 'finisher' in saved) return saved.finisher ? findFinisher(saved.finisher) : null;
   const id = state.planChoices.finisher;
   return id === 'none' ? null : findFinisher(id ?? PLAN.finishers[0].id);
@@ -340,27 +342,33 @@ function renderPlan() {
   $('#plan-focus').textContent = `Weekly working sets: glutes ${focus.glutes}, shoulders ${focus.shoulders}.`;
 
   renderWeekPlan();
-  const saved = state.sessions[date];
-  const free = saved && !PLAN.days[saved.day];
-  $('#plan-session').hidden = Boolean(free);
+  const logged = state.sessions[date];
+  const free = logged && !PLAN.days[logged.day];
   $('#free-session').hidden = !free;
-  if (free) {
-    renderFreeSession(saved);
-    return;
-  }
+  if (free) renderFreeSession(logged);
+  // The routine form only shows a session saved from it, not a logged one.
+  const saved = free ? null : logged;
   const key = currentPlanDay();
   const day = PLAN.days[key];
   $('#day-picker').replaceChildren(
-    ...DAY_ORDER.map((k) => {
-      const b = make('button', { type: 'button' }, k);
+    ...ROUTINES.map((k) => {
+      const r = PLAN.days[k];
+      const b = make('button', { type: 'button', className: 'routine' });
       b.setAttribute('aria-pressed', String(k === key));
+      const mins = estimateSessionMinutes(r.exercises);
+      b.append(
+        make('strong', {}, r.short),
+        make('span', { className: 'small' }, `${r.exercises.length} exercises · ~${mins} min`),
+        make('span', { className: 'small muted routine-ex' }, r.exercises.map((e) => e.name.replace(/ \(.*\)/, '')).join(', ')),
+      );
       b.addEventListener('click', () => {
         if (saved && saved.day !== k) {
-          $('#session-msg').textContent = 'This date already has a saved session. Clear it to switch.';
+          $('#session-msg').textContent = 'This date already has a saved routine. Clear it to switch.';
           return;
         }
         planDay = k;
         render();
+        $('#session-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       return b;
     }),

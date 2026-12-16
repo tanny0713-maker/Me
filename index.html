@@ -144,34 +144,13 @@
       <p id="scan-msg" class="small" role="status"></p>
     </section>
 
-    <section class="card" data-view="plan" aria-labelledby="plan-h">
-      <h2 id="plan-h">Full-body plan</h2>
-      <p class="muted small" id="plan-name"></p>
-      <ol id="week-plan" class="week-plan" aria-label="This week"></ol>
-      <p id="week-note" class="small"></p>
-      <details>
-        <summary class="small">How the plan works</summary>
-        <ul id="plan-notes" class="notes"></ul>
-      </details>
-      <p id="plan-focus" class="small"></p>
-    </section>
 
-    <section class="card" data-view="plan" id="free-session" aria-labelledby="free-title" hidden>
-      <h2 id="free-title">Workout</h2>
-      <p id="free-meta" class="estimate"></p>
-      <label class="inline small">Actual time (min)
-        <input id="free-minutes" type="number" min="5" max="300" step="1">
-      </label>
-      <ul id="free-list" class="free-list"></ul>
-      <p id="free-note" class="day-note"></p>
-      <button type="button" id="clear-free" class="secondary">Clear this date's workout</button>
-    </section>
+
 
     <section class="card" data-view="plan" id="plan-session" aria-labelledby="session-h">
-      <div class="session-head">
-        <h2 id="session-h">Session</h2>
-        <div class="seg" id="day-picker" role="group" aria-label="Session"></div>
-      </div>
+      <h2 id="session-h">Choose a routine</h2>
+      <p class="muted small">Tap one to see its exercises. Every exercise has an “Option” menu to swap it.</p>
+      <div class="routines" id="day-picker" role="group" aria-label="Routines"></div>
       <p id="session-title" class="muted"></p>
       <p id="session-estimate" class="estimate"></p>
       <label class="inline small">Actual time (min)
@@ -193,7 +172,28 @@
       </div>
       <p id="session-msg" class="small" role="status"></p>
     </section>
-
+    <section class="card" data-view="plan" id="free-session" aria-labelledby="free-title" hidden>
+      <p class="muted small">Logged today</p>
+      <h2 id="free-title">Workout</h2>
+      <p id="free-meta" class="estimate"></p>
+      <label class="inline small">Actual time (min)
+        <input id="free-minutes" type="number" min="5" max="300" step="1">
+      </label>
+      <ul id="free-list" class="free-list"></ul>
+      <p id="free-note" class="day-note"></p>
+      <button type="button" id="clear-free" class="secondary">Clear this date's workout</button>
+    </section>
+    <section class="card" data-view="plan" aria-labelledby="plan-h">
+      <h2 id="plan-h">Full-body plan</h2>
+      <p class="muted small" id="plan-name"></p>
+      <ol id="week-plan" class="week-plan" aria-label="This week"></ol>
+      <p id="week-note" class="small"></p>
+      <details>
+        <summary class="small">How the plan works</summary>
+        <ul id="plan-notes" class="notes"></ul>
+      </details>
+      <p id="plan-focus" class="small"></p>
+    </section>
     <section class="card" data-view="log body plan" aria-labelledby="data-h">
       <h2 id="data-h">Your data</h2>
       <p id="sync-status" class="muted small">Everything is stored only in this browser. Export a backup now and then.</p>

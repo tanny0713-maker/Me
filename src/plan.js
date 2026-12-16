@@ -187,6 +187,67 @@ export const PLAN = {
 
 export const DAY_ORDER = ['A', 'B', 'C'];
 
+// ---- more routines to pick from --------------------------------------------
+// Built from the exercises above so each keeps its swap options and history.
+
+function slotFrom(id, overrides = {}) {
+  for (const day of ['A', 'B', 'C']) {
+    for (const slot of PLAN.days[day].exercises) {
+      const { alts = [], ...main } = slot;
+      const opts = [main, ...alts.map((a) => ({ ...main, increment: undefined, unit: main.unit, ...a }))];
+      const chosen = opts.find((o) => o.id === id);
+      if (chosen) return { ...chosen, ...overrides, alts: opts.filter((o) => o.id !== id) };
+    }
+  }
+  throw new Error(`unknown exercise ${id}`);
+}
+
+PLAN.days.G = {
+  title: 'Glute day: squat, thrust and abduction',
+  short: 'Glute day',
+  exercises: [
+    slotFrom('smith_squat'),
+    slotFrom('split_squat', { sets: 2 }),
+    slotFrom('hip_thrust', { sets: 3 }),
+    slotFrom('cable_abduction'),
+    slotFrom('cable_row', { sets: 2 }),
+    slotFrom('rear_delt_fly'),
+    slotFrom('lateral_raise', { sets: 2 }),
+  ],
+};
+PLAN.days.D = {
+  title: 'Dumbbells only (home or a busy gym)',
+  short: 'Dumbbells',
+  exercises: [
+    slotFrom('goblet_squat'),
+    slotFrom('db_rdl'),
+    slotFrom('sl_hip_thrust'),
+    slotFrom('db_ohp', { sets: 3 }),
+    slotFrom('db_row'),
+    slotFrom('lateral_raise'),
+    slotFrom('reverse_lunge', { sets: 2 }),
+  ],
+};
+PLAN.days.M = {
+  title: 'Machine circuit (quick, about 45 min)',
+  short: 'Machines',
+  exercises: [
+    slotFrom('leg_press', { rest: 75 }),
+    slotFrom('hip_thrust_machine', { sets: 3, rest: 75 }),
+    slotFrom('kickback_machine', { rest: 45 }),
+    slotFrom('machine_ohp', { sets: 3, rest: 75 }),
+    slotFrom('machine_row', { rest: 75 }),
+    slotFrom('machine_lateral', { rest: 45 }),
+    slotFrom('cable_abduction', { rest: 45 }),
+  ],
+};
+PLAN.days.A.short = 'Full body A';
+PLAN.days.B.short = 'Full body B';
+PLAN.days.C.short = 'Full body C';
+
+/** Every routine she can pick, in display order. */
+export const ROUTINES = ['A', 'B', 'C', 'G', 'D', 'M'];
+
 /** All the ways to do one exercise slot: the main exercise first, then
  * each alt with the main exercise's settings filled in. */
 export function exerciseOptions(ex) {
@@ -346,7 +407,7 @@ export function sessionVolume(session) {
 export function weeklySetsByFocus(plan = PLAN) {
   // Counts the main exercises; options share the same sets and focus.
   const out = {};
-  for (const day of Object.values(plan.days)) {
+  for (const day of DAY_ORDER.map((k) => plan.days[k])) {
     for (const ex of day.exercises) {
       if (ex.focus) out[ex.focus] = (out[ex.focus] ?? 0) + ex.sets;
     }

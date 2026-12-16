@@ -22,6 +22,7 @@ test('glutes and shoulders get at least 12 direct working sets a week', () => {
 
 test('exercise ids are unique and rep ranges valid', () => {
   const ids = DAY_ORDER.flatMap((k) => PLAN.days[k].exercises.map((e) => e.id));
+  // extra routines reuse these exercises on purpose (shared history)
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ids) {
     const e = findExercise(id);
@@ -151,4 +152,28 @@ test('the week fits around tennis with no shoulder-heavy session the day before'
   // no strength session on a tennis day
   assert.equal(scheduledSession(1), null);
   assert.equal(scheduledSession(6), null);
+});
+
+import { ROUTINES } from '../src/plan.js';
+
+test('there are several routines to pick, all full body with glutes and shoulders and swap options', () => {
+  assert.ok(ROUTINES.length >= 5);
+  for (const k of ROUTINES) {
+    const d = PLAN.days[k];
+    assert.ok(d.title && d.short, k);
+    const ids = d.exercises.map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length, `${k} has no repeats`);
+    assert.ok(d.exercises.some((e) => e.focus === 'glutes'), `${k} glutes`);
+    assert.ok(d.exercises.some((e) => e.focus === 'shoulders'), `${k} shoulders`);
+    for (const ex of d.exercises) {
+      const opts = exerciseOptions(ex);
+      assert.ok(opts.length >= 3, `${k}/${ex.id} options`);
+      for (const o of opts) assert.ok(o.sets > 0 && o.rest > 0 && o.repMax >= o.repMin, `${k}/${o.id}`);
+    }
+    const min = estimateSessionMinutes(d.exercises);
+    assert.ok(min >= 35 && min <= 80, `${k} ${min} min`);
+  }
+  // the glute routine matches what she trains and keeps the overrides
+  assert.equal(chooseOption(PLAN.days.G.exercises[0], undefined).id, 'smith_squat');
+  assert.equal(PLAN.days.G.exercises[1].sets, 2);
 });
