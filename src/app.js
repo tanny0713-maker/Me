@@ -35,6 +35,7 @@ import { connectCloud, reconcile, createSaver, artifactDownloads, applyInbox } f
 
 const $ = (sel) => document.querySelector(sel);
 const fmt = (n) => Math.round(n).toLocaleString();
+const fmt1 = (n) => (Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1));
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 
 function localIso(d = new Date()) {
@@ -112,6 +113,13 @@ function removeAt(key, index) {
   );
 }
 
+const RING_C = 2 * Math.PI * 52;
+
+function setBar(id, value, target) {
+  const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
+  $(id).style.width = `${pct}%`;
+}
+
 function renderSummary(day, s) {
   $('#s-intake').textContent = fmt(s.intake);
   $('#s-burn').textContent = fmt(s.burn);
@@ -119,34 +127,53 @@ function renderSummary(day, s) {
   bal.textContent = signed(s.balance);
   bal.className = s.balance >= 0 ? 'pos' : 'neg';
 
+  // Ring: how much of today's target has been eaten.
+  const pct = s.target > 0 ? Math.min(1, s.intake / s.target) : 0;
+  const ring = $('#ring-fg');
+  ring.style.strokeDasharray = `${RING_C}`;
+  ring.style.strokeDashoffset = `${RING_C * (1 - pct)}`;
+  const state_ = s.vsTarget > 150 ? 'over' : s.vsTarget >= -150 && day.meals.length ? 'hit' : 'under';
+  $('#ring').dataset.state = state_;
+  if (s.vsTarget <= 0) {
+    $('#ring-num').textContent = fmt(-s.vsTarget);
+    $('#ring-label').textContent = 'kcal left';
+  } else {
+    $('#ring-num').textContent = `+${fmt(s.vsTarget)}`;
+    $('#ring-label').textContent = 'kcal over';
+  }
+
   $('#s-target').textContent = `${fmt(s.target)} kcal`;
-  $('#s-carbs').textContent = `${s.carbs} / ${s.carbsTarget} g`;
-  $('#s-fat').textContent = `${s.fat} g (min ${s.fatTarget} g)`;
   $('#s-protein').textContent = `${s.protein} / ${s.proteinTarget} g`;
-  const pPct = s.proteinTarget > 0 ? Math.min(100, (s.protein / s.proteinTarget) * 100) : 100;
-  $('#s-protein-bar').style.width = `${pPct}%`;
+  $('#s-carbs').textContent = `${s.carbs} / ${s.carbsTarget} g`;
+  $('#s-fat').textContent = `${s.fat} / ${s.fatTarget} g`;
+  setBar('#s-protein-bar', s.protein, s.proteinTarget);
+  setBar('#s-carbs-bar', s.carbs, s.carbsTarget);
+  setBar('#s-fat-bar', s.fat, s.fatTarget);
+
   $('#s-protein-msg').textContent =
-    s.proteinGap > 0
-      ? `${s.proteinGap} g protein to go. Muscle needs it to grow, so add one of these:`
-      : 'Protein target reached. Nice work!';
+    s.proteinGap > 0 ? `${s.proteinGap} g protein to go · tap for quick top-ups` : 'Protein target reached. Nice work!';
+  $('#topups').classList.toggle('done', s.proteinGap === 0);
   $('#quick-adds').hidden = s.proteinGap === 0;
   $('#s-baseline').textContent = `${fmt(s.baseline)} kcal`;
   $('#s-exercise').textContent = `${fmt(s.exercise)} kcal`;
   $('#s-steps-kcal').textContent = `${fmt(s.steps)} kcal`;
 
-  const pct = s.target > 0 ? Math.min(100, (s.intake / s.target) * 100) : 0;
-  const bar = $('#s-bar');
-  bar.style.width = `${pct}%`;
-  bar.className = s.vsTarget > 150 ? 'over' : '';
-
   const msg = $('#s-target-msg');
+  const trained = s.exercise > 0;
   if (day.meals.length === 0) {
-    msg.textContent = `Aim for about ${fmt(s.target)} kcal and ${s.proteinTarget} g protein today.`;
-  } else if (s.vsTarget < 0) {
-    msg.textContent = `${fmt(-s.vsTarget)} kcal left to reach today's lean-gain target.`;
+    msg.textContent = `Aim for about ${fmt(s.target)} kcal and ${s.proteinTarget} g protein today${trained ? ' (training day)' : ''}.`;
+  } else if (s.vsTarget < -150) {
+    msg.textContent = `${fmt(-s.vsTarget)} kcal to go to fuel muscle growth${trained ? ' after today’s training' : ''}.`;
+  } else if (s.vsTarget <= 150) {
+    msg.textContent = 'Right on target today. Lovely!';
   } else {
-    msg.textContent = `${fmt(s.vsTarget)} kcal over today's target.`;
+    msg.textContent = `${fmt(s.vsTarget)} kcal over target. A little over now and then is fine.`;
   }
+
+  $('#meals-total').textContent = day.meals.length ? `${fmt(s.intake)} kcal` : '';
+  $('#meals-empty').hidden = day.meals.length > 0;
+  $('#move-total').textContent = s.exercise + s.steps ? `${fmt(s.exercise + s.steps)} kcal` : '';
+  $('#steps-kcal').textContent = s.steps ? ` · ${fmt(s.steps)} kcal` : '';
 }
 
 function renderWeek() {
@@ -178,10 +205,35 @@ function renderWeek() {
       return tr;
     }),
   );
+  const chart = $('#week-chart');
+  const logged = r.rows.filter((row) => (state.days[row.date]?.meals ?? []).length > 0);
+  const maxAbs = Math.max(300, ...logged.map((row) => Math.abs(row.balance)));
+  chart.replaceChildren(
+    ...r.rows.map((row) => {
+      const has = (state.days[row.date]?.meals ?? []).length > 0;
+      const col = make('button', { type: 'button', className: `wcol${row.date === date ? ' current' : ''}` });
+      const h = has ? Math.max(6, (Math.abs(row.balance) / maxAbs) * 100) : 0;
+      const up = make('div', { className: 'wup' });
+      const down = make('div', { className: 'wdown' });
+      const barEl = make('div', { className: `wbar ${row.balance >= 0 ? 'pos' : 'neg'}` });
+      barEl.style.height = `${h}%`;
+      (row.balance >= 0 ? up : down).append(barEl);
+      const val = make('span', { className: 'wval' }, has ? signed(row.balance) : '–');
+      const day = make('span', { className: 'wday' }, new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' }));
+      col.append(val, up, down, day);
+      col.setAttribute('aria-label', `${row.date}: ${has ? `${signed(row.balance)} kcal` : 'nothing logged'}`);
+      col.addEventListener('click', () => {
+        date = row.date;
+        planDay = null;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      return col;
+    }),
+  );
   $('#week-summary').textContent = r.loggedDays
-    ? `${r.loggedDays} day(s) logged · average ${signed(r.avgBalance)} kcal/day · ` +
-      `net ${signed(r.totalBalance)} kcal (≈ ${r.estWeightChangeKg > 0 ? '+' : ''}${r.estWeightChangeKg} kg) · ` +
-      `average protein ${r.avgProtein} g`
+    ? `Average ${signed(r.avgBalance)} kcal a day over ${r.loggedDays} logged day${r.loggedDays > 1 ? 's' : ''} ` +
+      `(≈ ${r.estWeightChangeKg > 0 ? '+' : ''}${r.estWeightChangeKg} kg) · protein ${r.avgProtein} g a day`
     : 'No meals logged in the last 7 days yet.';
 }
 
@@ -212,6 +264,31 @@ function renderBody() {
     msg.textContent = ` ${a.message}`;
     progress.append(head, msg);
   }
+
+  const tiles = [
+    ['smmKg', 'Muscle', 'kg', 1],
+    ['bodyFatPct', 'Body fat', '%', -1],
+    ['weightKg', 'Weight', 'kg', 0],
+    ['bmr', 'BMR', 'kcal', 0],
+  ];
+  $('#body-stats').replaceChildren(
+    ...(latest
+      ? tiles.map(([key, label, unit, good]) => {
+          const t = make('div', { className: 'stat' });
+          const v = latest[key];
+          const d = prev && prev[key] != null && v != null ? Math.round((v - prev[key]) * 10) / 10 : null;
+          t.append(make('span', { className: 'stat-label' }, label), make('span', { className: 'stat-value' }, v == null ? '–' : `${fmt1(v)}`));
+          t.querySelector('.stat-value').append(make('small', {}, ` ${unit}`));
+          if (d !== null && d !== 0) {
+            const cls = good === 0 ? '' : d * good > 0 ? 'pos' : 'neg';
+            t.append(make('span', { className: `stat-delta ${cls}` }, `${d > 0 ? '▲' : '▼'} ${Math.abs(d)} since last scan`));
+          } else {
+            t.append(make('span', { className: 'stat-delta muted' }, latest.date));
+          }
+          return t;
+        })
+      : []),
+  );
 
   const charts = $('#charts');
   const series = [
@@ -598,6 +675,11 @@ function renderProfile(s) {
 
 function render() {
   $('#date').value = date;
+  const todayIso = localIso();
+  const rel = date === todayIso ? 'Today' : date === shiftIso(todayIso, -1) ? 'Yesterday' : date === shiftIso(todayIso, 1) ? 'Tomorrow' : null;
+  const pretty = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  $('#date-label').textContent = rel ?? pretty;
+  $('#date-sub').textContent = rel ? pretty : '';
   const day = getDay(state, date);
   const s = summarizeDay(day, state.profile);
 
@@ -660,6 +742,7 @@ function render() {
   for (const b of document.querySelectorAll('[data-tab]')) {
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   }
+  $('#today').hidden = date === localIso() || tab === 'body';
 }
 
 // ---- events --------------------------------------------------------------
@@ -690,6 +773,7 @@ for (const b of document.querySelectorAll('[data-tab]')) {
   b.addEventListener('click', () => {
     tab = b.dataset.tab;
     render();
+    window.scrollTo({ top: 0 });
   });
 }
 
@@ -890,6 +974,7 @@ function showToast(text) {
 
 function setSyncStatus(text) {
   $('#sync-status').textContent = text;
+  $('#sync-dot').hidden = !/^Saved/.test(text);
 }
 
 $('#export').addEventListener('click', async () => {

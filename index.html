@@ -2,93 +2,140 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Me · Daily log</title>
-  <meta name="claude:search" content="A personal fitness and nutrition tracker with three tabs. Log meals, workouts and steps to see the daily calorie surplus or deficit and protein progress; record InBody body composition scans and see muscle and fat trends; follow a three-day full-body strength plan and log sets. Cheerful, mobile-friendly rounded cards in pink, sunny yellow and green on a warm cream background.">
+  <meta name="claude:search" content="A personal fitness and nutrition tracker with three tabs. Log meals, workouts and steps to see the daily calorie surplus or deficit and protein progress; record InBody body composition scans and see muscle and fat trends; follow a three-day full-body strength plan and log sets. Cheerful phone-app layout with a calorie ring, macro bars, a weekly balance chart and a bottom tab bar, in pink, sunny yellow and green on a warm cream background with rounded Fredoka headings.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
   <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
-  <header>
-    <h1>Me</h1>
-    <nav class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="log" aria-selected="true">Daily log</button>
-      <button type="button" role="tab" data-tab="body" aria-selected="false">Body (InBody)</button>
-      <button type="button" role="tab" data-tab="plan" aria-selected="false">Workout plan</button>
-    </nav>
-    <div class="date-nav" data-view="log plan">
-      <button type="button" id="prev-day" aria-label="Previous day">‹</button>
-      <input type="date" id="date">
-      <button type="button" id="next-day" aria-label="Next day">›</button>
-      <button type="button" id="today">Today</button>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <span>Me</span>
+      <span id="sync-dot" class="sync-dot" hidden title="Saved to your Claude account"></span>
     </div>
+    <div class="date-nav" data-view="log plan">
+      <button type="button" id="prev-day" class="icon-btn" aria-label="Previous day">‹</button>
+      <label class="date-pill">
+        <span id="date-label">Today</span>
+        <span id="date-sub" class="small"></span>
+        <input type="date" id="date" aria-label="Pick a date">
+      </label>
+      <button type="button" id="next-day" class="icon-btn" aria-label="Next day">›</button>
+    </div>
+    <button type="button" id="today" class="link-btn" hidden>Back to today</button>
   </header>
 
   <main>
-    <section class="card summary" data-view="log" aria-labelledby="summary-h">
-      <h2 id="summary-h">Today's balance</h2>
-      <div class="big">
-        <div><span class="label">Eaten</span><span id="s-intake">0</span></div>
-        <div><span class="label">Burned</span><span id="s-burn">0</span></div>
-        <div><span class="label">Balance</span><span id="s-balance">0</span></div>
+    <section class="card hero" data-view="log" aria-labelledby="summary-h">
+      <h2 id="summary-h" class="sr-only">Today at a glance</h2>
+      <div class="hero-top">
+        <div class="ring-wrap">
+          <svg id="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+            <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="ring-center">
+            <span id="ring-num">0</span>
+            <span id="ring-label" class="small">kcal left</span>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div><span class="label">Eaten</span><span id="s-intake">0</span></div>
+          <div><span class="label">Burned</span><span id="s-burn">0</span></div>
+          <div><span class="label">Balance</span><span id="s-balance">0</span></div>
+        </div>
       </div>
-      <div class="bar" aria-hidden="true"><div id="s-bar"></div></div>
-      <p id="s-target-msg" class="muted"></p>
-      <p id="day-note" class="day-note" hidden></p>
-      <div class="protein">
-        <div class="protein-head"><strong>Protein</strong><span id="s-protein">0</span></div>
-        <div class="bar thin" aria-hidden="true"><div id="s-protein-bar"></div></div>
-        <p id="s-protein-msg" class="small"></p>
+      <p id="s-target-msg" class="hero-msg"></p>
+
+      <div class="macros">
+        <div class="macro protein">
+          <div class="macro-head"><strong>Protein</strong><span id="s-protein">0</span></div>
+          <div class="bar"><div id="s-protein-bar"></div></div>
+        </div>
+        <div class="macro carbs">
+          <div class="macro-head"><strong>Carbs</strong><span id="s-carbs">0</span></div>
+          <div class="bar"><div id="s-carbs-bar"></div></div>
+        </div>
+        <div class="macro fat">
+          <div class="macro-head"><strong>Fat</strong><span id="s-fat">0</span></div>
+          <div class="bar"><div id="s-fat-bar"></div></div>
+        </div>
+      </div>
+
+      <details class="topups" id="topups">
+        <summary><span id="s-protein-msg"></span></summary>
         <div id="quick-adds" class="chips" aria-label="Quick-add protein"></div>
-      </div>
-      <dl class="breakdown">
-        <dt>Target intake</dt><dd id="s-target">0</dd>
-        <dt>Carbs</dt><dd id="s-carbs">0</dd>
-        <dt>Fat</dt><dd id="s-fat">0</dd>
-        <dt>Resting + daily life</dt><dd id="s-baseline">0</dd>
-        <dt>Workouts</dt><dd id="s-exercise">0</dd>
-        <dt>Steps</dt><dd id="s-steps-kcal">0</dd>
-      </dl>
+      </details>
+
+      <details class="more">
+        <summary>How today's numbers add up</summary>
+        <dl class="breakdown">
+          <dt>Target intake (burn + surplus)</dt><dd id="s-target">0</dd>
+          <dt>Resting + daily life</dt><dd id="s-baseline">0</dd>
+          <dt>Workouts</dt><dd id="s-exercise">0</dd>
+          <dt>Steps</dt><dd id="s-steps-kcal">0</dd>
+        </dl>
+      </details>
+      <p id="day-note" class="day-note" hidden></p>
     </section>
 
     <section class="card" data-view="log" aria-labelledby="meals-h">
-      <h2 id="meals-h">Meals</h2>
+      <div class="card-head"><h2 id="meals-h">Meals</h2><span id="meals-total" class="pill"></span></div>
       <ul id="meal-list" class="entries"></ul>
-      <form id="meal-form" class="row-form">
-        <input name="name" placeholder="Meal or food" required>
-        <input name="kcal" type="number" min="0" step="1" placeholder="kcal">
-        <input name="protein" type="number" min="0" step="0.1" placeholder="P g">
-        <input name="carbs" type="number" min="0" step="0.1" placeholder="C g">
-        <input name="fat" type="number" min="0" step="0.1" placeholder="F g">
-        <button type="submit">Add</button>
+      <p id="meals-empty" class="empty">No meals yet. Add one below, or send Claude a photo.</p>
+      <details class="adder" id="meal-adder">
+      <summary>+ Add a meal</summary>
+      <form id="meal-form" class="stack-form">
+        <label>What did you eat?<input name="name" placeholder="e.g. Chicken rice bowl" required></label>
+        <div class="grid4">
+          <label>kcal<input name="kcal" type="number" inputmode="numeric" min="0" step="1" placeholder="auto"></label>
+          <label>Protein g<input name="protein" type="number" inputmode="decimal" min="0" step="0.1"></label>
+          <label>Carbs g<input name="carbs" type="number" inputmode="decimal" min="0" step="0.1"></label>
+          <label>Fat g<input name="fat" type="number" inputmode="decimal" min="0" step="0.1"></label>
+        </div>
+        <button type="submit" class="wide">Add meal</button>
+        <p class="muted small">Leave kcal empty and it's worked out from protein, carbs and fat.</p>
       </form>
-      <p class="muted small">Leave kcal blank to calculate it from protein, carbs and fat.</p>
+      </details>
     </section>
 
     <section class="card" data-view="log" aria-labelledby="move-h">
-      <h2 id="move-h">Movement</h2>
+      <div class="card-head"><h2 id="move-h">Movement</h2><span id="move-total" class="pill"></span></div>
       <div id="recurring" class="recurring"></div>
       <ul id="workout-list" class="entries"></ul>
-      <form id="workout-form" class="row-form">
-        <select name="activity" id="activity"></select>
-        <input name="minutes" type="number" min="1" step="1" placeholder="min" required>
-        <input name="kcal" type="number" min="0" step="1" placeholder="watch kcal (optional)">
-        <button type="submit">Add</button>
-      </form>
-      <p id="workout-estimate" class="muted small"></p>
-      <label class="inline">Steps today
-        <input id="steps" type="number" min="0" step="1" placeholder="0">
+      <label class="steps-row">
+        <span><strong>Steps today</strong><span id="steps-kcal" class="muted small"></span></span>
+        <input id="steps" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
       </label>
+      <details class="adder" id="workout-adder">
+      <summary>+ Add an activity</summary>
+      <form id="workout-form" class="stack-form">
+        <label>Activity<select name="activity" id="activity"></select></label>
+        <div class="grid2">
+          <label>Minutes<input name="minutes" type="number" inputmode="numeric" min="1" step="1" required></label>
+          <label>Watch kcal (optional)<input name="kcal" type="number" inputmode="numeric" min="0" step="1" placeholder="auto"></label>
+        </div>
+        <p id="workout-estimate" class="muted small"></p>
+        <button type="submit" class="wide">Add activity</button>
+      </form>
+      </details>
     </section>
 
     <section class="card" data-view="log" aria-labelledby="week-h">
       <h2 id="week-h">Last 7 days</h2>
+      <p id="week-summary" class="week-summary"></p>
+      <div id="week-chart" class="week-chart" role="img" aria-label="Daily calorie balance for the last 7 days"></div>
+      <p class="muted small chart-key">Bars show each day's balance: up is a surplus (good for building muscle), down is a deficit. Tap a day to open it.</p>
+      <details class="more">
+      <summary>See the numbers</summary>
       <table id="week-table">
         <thead><tr><th>Day</th><th>Eaten</th><th>Burned</th><th>Balance</th><th>Protein</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p id="week-summary" class="muted"></p>
+      </details>
     </section>
 
     <section class="card" data-view="log" aria-labelledby="profile-h">
@@ -115,6 +162,7 @@
 
     <section class="card" data-view="body" aria-labelledby="body-h">
       <h2 id="body-h">InBody scans</h2>
+      <div id="body-stats" class="stats"></div>
       <div id="progress" class="progress" role="status"></div>
       <div id="charts" class="charts"></div>
       <div class="table-wrap">
@@ -128,7 +176,8 @@
     </section>
 
     <section class="card" data-view="body" aria-labelledby="scan-form-h">
-      <h2 id="scan-form-h">Add a scan</h2>
+      <details class="adder" id="scan-adder">
+      <summary id="scan-form-h">+ Add a scan</summary>
       <form id="scan-form" class="grid-form">
         <label>Date <input name="date" type="date" required></label>
         <label>Weight (kg) <input name="weightKg" type="number" min="30" max="250" step="0.1" required></label>
@@ -141,6 +190,7 @@
         <button type="submit">Save scan</button>
       </form>
       <p class="muted small">On the report: 骨骼肌重 = skeletal muscle mass, 體脂肪重 = body fat mass, 體脂肪率 = percent body fat, 基礎代謝率 = BMR, 內臟脂肪等級 = visceral fat level. Leave a field blank if it isn't on your report.</p>
+      </details>
       <p id="scan-msg" class="small" role="status"></p>
     </section>
 
@@ -205,6 +255,20 @@
     </section>
   </main>
 
+  <nav class="tabbar" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="log" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+      <span>Today</span>
+    </button>
+    <button type="button" role="tab" data-tab="plan" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>
+      <span>Workout</span>
+    </button>
+    <button type="button" role="tab" data-tab="body" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg>
+      <span>Body</span>
+    </button>
+  </nav>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="timer" class="timer" role="timer" aria-live="polite" hidden>
     <div><div id="timer-label" class="small"></div><div id="timer-phase"></div></div>
