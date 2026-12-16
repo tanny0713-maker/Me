@@ -3,6 +3,7 @@ import { loadState, saveState, getDay, updateDay, normalizeState } from './store
 import { SCAN_FIELDS, normalizeScan, sortScans, assessProgress, profileFromScan } from './inbody.js';
 import { PLAN, DAY_ORDER, nextPlanDay, lastSetsFor, suggestNext, sessionVolume, weeklySetsByFocus } from './plan.js';
 import { lineChart } from './chart.js';
+import { connectCloud, reconcile, createSaver, artifactDownloads } from './sync.js';
 
 const $ = (sel) => document.querySelector(sel);
 const fmt = (n) => Math.round(n).toLocaleString();
@@ -18,14 +19,32 @@ function shiftIso(iso, days) {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-let state = loadState(localStorage);
+// localStorage can be missing or throw (private mode, sandboxed frames):
+// fall back to memory so the page still works.
+const storage = (() => {
+  try {
+    const t = '__me_test__';
+    localStorage.setItem(t, t);
+    localStorage.removeItem(t);
+    return localStorage;
+  } catch {
+    const mem = {};
+    return { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = String(v)) };
+  }
+})();
+
+let state = loadState(storage);
+let cloudSaver = null;
+let edited = false; // an entry was made before the cloud copy arrived
 let date = localIso();
 let tab = 'log';
 let planDay = null; // session picked in the plan tab; null = automatic
 
 function commit(next) {
   state = next;
-  saveState(localStorage, state);
+  edited = true;
+  saveState(storage, state);
+  cloudSaver?.save(state);
   render();
 }
 
@@ -555,11 +574,27 @@ $('#today').addEventListener('click', () => {
   render();
 });
 
-$('#export').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+function setSyncStatus(text) {
+  $('#sync-status').textContent = text;
+}
+
+$('#export').addEventListener('click', async () => {
+  const json = JSON.stringify(state, null, 2);
+  const filename = `me-log-${localIso()}.json`;
+  const downloads = await artifactDownloads();
+  if (downloads) {
+    try {
+      await downloads.save({ filename, data: json });
+      $('#data-msg').textContent = 'Backup saved.';
+    } catch (err) {
+      $('#data-msg').textContent = err?.code === 'declined' ? 'Backup cancelled.' : 'Could not save the backup here.';
+    }
+    return;
+  }
+  const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `me-log-${localIso()}.json`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
 });
@@ -577,3 +612,28 @@ $('#import').addEventListener('change', async (e) => {
 });
 
 render();
+
+// When running as a Claude artifact, keep the log in the person's Claude
+// account so it follows them between devices.
+connectCloud().then(async (cloud) => {
+  if (!cloud) return;
+  try {
+    // If something was entered while loading, this browser's copy is newest.
+    const remote = edited ? null : await cloud.load();
+    const { state: chosen, upload } = edited
+      ? { state, upload: true }
+      : reconcile(state, remote ? normalizeState(remote) : null);
+    cloudSaver = createSaver(cloud.save, (status) => {
+      if (status === 'saving') setSyncStatus('Saving to your Claude account…');
+      else if (status === 'saved') setSyncStatus('Saved to your Claude account. It follows you to any device.');
+      else setSyncStatus('Could not save to your Claude account just now. Your entries are kept in this browser.');
+    });
+    state = chosen;
+    saveState(storage, state);
+    render();
+    if (upload) cloudSaver.save(state);
+    else setSyncStatus('Saved to your Claude account. It follows you to any device.');
+  } catch {
+    setSyncStatus('Could not reach your Claude account. Entries are kept in this browser for now.');
+  }
+});
