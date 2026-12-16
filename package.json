@@ -1,0 +1,11 @@
+{
+  "name": "me",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal training and nutrition log: meals, workouts and daily calorie balance for lean-mass gain.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
