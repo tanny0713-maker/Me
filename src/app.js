@@ -268,21 +268,44 @@ function currentPlanDay() {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** What was actually done on a date, or null if nothing was logged. */
+function doneOn(iso) {
+  const sess = state.sessions[iso];
+  const day = state.days[iso];
+  const workouts = day?.workouts ?? [];
+  if (sess) {
+    const w = workouts.find((x) => x.fromPlan && x.activity === 'strength_session');
+    return { label: PLAN.days[sess.day] ? `Session ${sess.day}` : sess.title || 'Workout', minutes: w?.minutes };
+  }
+  if (workouts.some((x) => x.activity === 'tennis')) return { label: 'Tennis', minutes: 60 };
+  if (workouts.length) {
+    const minutes = workouts.reduce((t, x) => t + (Number(x.minutes) || 0), 0);
+    return { label: 'Workout', minutes };
+  }
+  return null;
+}
+
 function renderWeekPlan() {
   const today = weekdayOf(date);
+  const monday = shiftIso(date, -((today + 6) % 7));
   $('#week-plan').replaceChildren(
-    ...[1, 2, 3, 4, 5, 6, 0].map((wd) => {
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const iso = shiftIso(monday, i);
+      const wd = weekdayOf(iso);
       const w = PLAN.week[wd];
-      const li = make('li', { className: `wk ${w.session ? 'lift' : w.tennis ? 'tennis' : 'rest'}${wd === today ? ' today' : ''}` });
-      li.append(
-        make('span', { className: 'wk-day' }, WEEKDAYS[wd]),
-        make('span', { className: 'wk-what' }, w.session ? `Session ${w.session}` : w.tennis ? 'Tennis' : 'Rest'),
-      );
-      li.title = w.note;
+      const done = doneOn(iso);
+      const kind = done ? 'done' : w.session ? 'lift' : w.tennis ? 'tennis' : 'rest';
+      const li = make('li', { className: `wk ${kind}${iso === date ? ' today' : ''}` });
+      const what = done ? `✓ ${done.label}` : w.session ? `Session ${w.session}` : w.tennis ? 'Tennis' : 'Rest';
+      li.append(make('span', { className: 'wk-day' }, WEEKDAYS[wd]), make('span', { className: 'wk-what' }, what));
+      li.title = done ? `Done: ${done.label}` : w.note;
       return li;
     }),
   );
-  $('#week-note').textContent = PLAN.week[today].note;
+  const done = doneOn(date);
+  $('#week-note').textContent = done
+    ? `Training day: ${done.label}${done.minutes ? `, ${done.minutes} min` : ''}. Your calorie target includes it.`
+    : `Planned: ${PLAN.week[today].note}`;
 }
 
 /** The exercises of a session, with the person's chosen swaps applied. */

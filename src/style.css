@@ -206,3 +206,5 @@ button.secondary { background: var(--card); color: var(--text); border-color: va
 .day-note { background: #fff1c9; border-radius: 12px; padding: 8px 12px; font-size: 0.9rem; white-space: pre-line; }
 .free-list { list-style: none; padding: 0; margin: 8px 0; }
 .free-list li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.wk.done { background: var(--pos); color: #fff; }
+.wk.done .wk-day { color: rgba(255,255,255,.85); }
