@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Me · Daily log</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <header>
+    <h1>Me</h1>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="log" aria-selected="true">Daily log</button>
+      <button type="button" role="tab" data-tab="body" aria-selected="false">Body (InBody)</button>
+      <button type="button" role="tab" data-tab="plan" aria-selected="false">Workout plan</button>
+    </nav>
+    <div class="date-nav" data-view="log plan">
+      <button type="button" id="prev-day" aria-label="Previous day">‹</button>
+      <input type="date" id="date">
+      <button type="button" id="next-day" aria-label="Next day">›</button>
+      <button type="button" id="today">Today</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card summary" data-view="log" aria-labelledby="summary-h">
+      <h2 id="summary-h">Today's balance</h2>
+      <div class="big">
+        <div><span class="label">Eaten</span><span id="s-intake">0</span></div>
+        <div><span class="label">Burned</span><span id="s-burn">0</span></div>
+        <div><span class="label">Balance</span><span id="s-balance">0</span></div>
+      </div>
+      <div class="bar" aria-hidden="true"><div id="s-bar"></div></div>
+      <p id="s-target-msg" class="muted"></p>
+      <div class="protein">
+        <div class="protein-head"><strong>Protein</strong><span id="s-protein">0</span></div>
+        <div class="bar thin" aria-hidden="true"><div id="s-protein-bar"></div></div>
+        <p id="s-protein-msg" class="small"></p>
+        <div id="quick-adds" class="chips" aria-label="Quick-add protein"></div>
+      </div>
+      <dl class="breakdown">
+        <dt>Target intake</dt><dd id="s-target">0</dd>
+        <dt>Carbs</dt><dd id="s-carbs">0</dd>
+        <dt>Fat</dt><dd id="s-fat">0</dd>
+        <dt>Resting + daily life</dt><dd id="s-baseline">0</dd>
+        <dt>Workouts</dt><dd id="s-exercise">0</dd>
+        <dt>Steps</dt><dd id="s-steps-kcal">0</dd>
+      </dl>
+    </section>
+
+    <section class="card" data-view="log" aria-labelledby="meals-h">
+      <h2 id="meals-h">Meals</h2>
+      <ul id="meal-list" class="entries"></ul>
+      <form id="meal-form" class="row-form">
+        <input name="name" placeholder="Meal or food" required>
+        <input name="kcal" type="number" min="0" step="1" placeholder="kcal">
+        <input name="protein" type="number" min="0" step="0.1" placeholder="P g">
+        <input name="carbs" type="number" min="0" step="0.1" placeholder="C g">
+        <input name="fat" type="number" min="0" step="0.1" placeholder="F g">
+        <button type="submit">Add</button>
+      </form>
+      <p class="muted small">Leave kcal blank to calculate it from protein, carbs and fat.</p>
+    </section>
+
+    <section class="card" data-view="log" aria-labelledby="move-h">
+      <h2 id="move-h">Movement</h2>
+      <ul id="workout-list" class="entries"></ul>
+      <form id="workout-form" class="row-form">
+        <select name="activity" id="activity"></select>
+        <input name="minutes" type="number" min="1" step="1" placeholder="min" required>
+        <input name="kcal" type="number" min="0" step="1" placeholder="kcal (watch)">
+        <button type="submit">Add</button>
+      </form>
+      <label class="inline">Steps today
+        <input id="steps" type="number" min="0" step="1" placeholder="0">
+      </label>
+    </section>
+
+    <section class="card" data-view="log" aria-labelledby="week-h">
+      <h2 id="week-h">Last 7 days</h2>
+      <table id="week-table">
+        <thead><tr><th>Day</th><th>Eaten</th><th>Burned</th><th>Balance</th><th>Protein</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="week-summary" class="muted"></p>
+    </section>
+
+    <section class="card" data-view="log" aria-labelledby="profile-h">
+      <details>
+        <summary><h2 id="profile-h">Profile and goal</h2></summary>
+        <form id="profile-form" class="grid-form">
+          <label>Sex
+            <select name="sex"><option value="female">Female</option><option value="male">Male</option></select>
+          </label>
+          <label>Age <input name="age" type="number" min="10" max="100" required></label>
+          <label>Height (cm) <input name="heightCm" type="number" min="100" max="230" step="0.1" required></label>
+          <label>Weight (kg) <input name="weightKg" type="number" min="30" max="250" step="0.1" required></label>
+          <label>Body fat % <span class="muted">(InBody)</span> <input name="bodyFatPct" type="number" min="3" max="70" step="0.1"></label>
+          <label>BMR kcal <span class="muted">(InBody)</span> <input name="measuredBmr" type="number" min="800" max="4000" step="1"></label>
+          <label>Daily surplus kcal <input name="surplusKcal" type="number" min="-1000" max="1000" step="10"></label>
+          <label>Protein g per kg <input name="proteinPerKg" type="number" min="0.8" max="3" step="0.1"></label>
+          <label>Minimum fat g per kg <input name="fatPerKg" type="number" min="0.5" max="2" step="0.1"></label>
+          <button type="submit">Save profile</button>
+        </form>
+        <p id="bmr-note" class="muted small"></p>
+        <p class="muted small">Carbs get every calorie left after protein and the fat minimum. If protein feels hard, start at 1.2–1.4 g/kg and raise it by 0.1 every couple of weeks.</p>
+      </details>
+    </section>
+
+    <section class="card" data-view="body" aria-labelledby="body-h">
+      <h2 id="body-h">InBody scans</h2>
+      <div id="progress" class="progress" role="status"></div>
+      <div id="charts" class="charts"></div>
+      <div class="table-wrap">
+        <table id="scan-table">
+          <thead><tr><th>Date</th><th>Weight</th><th>Muscle</th><th>Fat kg</th><th>Fat %</th><th>BMR</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" id="use-latest" class="secondary">Use latest scan in my calorie targets</button>
+      <p id="use-latest-msg" class="small" role="status"></p>
+    </section>
+
+    <section class="card" data-view="body" aria-labelledby="scan-form-h">
+      <h2 id="scan-form-h">Add a scan</h2>
+      <form id="scan-form" class="grid-form">
+        <label>Date <input name="date" type="date" required></label>
+        <label>Weight (kg) <input name="weightKg" type="number" min="30" max="250" step="0.1" required></label>
+        <label>Skeletal muscle mass (kg) <input name="smmKg" type="number" min="5" max="80" step="0.1"></label>
+        <label>Body fat mass (kg) <input name="fatMassKg" type="number" min="1" max="150" step="0.1"></label>
+        <label>Percent body fat <input name="bodyFatPct" type="number" min="3" max="70" step="0.1"></label>
+        <label>Basal metabolic rate (kcal) <input name="bmr" type="number" min="800" max="4000" step="1"></label>
+        <label>Visceral fat level <input name="visceralFat" type="number" min="1" max="20" step="1"></label>
+        <label>InBody score <input name="score" type="number" min="0" max="100" step="1"></label>
+        <button type="submit">Save scan</button>
+      </form>
+      <p class="muted small">On the report: 骨骼肌重 = skeletal muscle mass, 體脂肪重 = body fat mass, 體脂肪率 = percent body fat, 基礎代謝率 = BMR, 內臟脂肪等級 = visceral fat level. Leave a field blank if it isn't on your report.</p>
+      <p id="scan-msg" class="small" role="status"></p>
+    </section>
+
+    <section class="card" data-view="plan" aria-labelledby="plan-h">
+      <h2 id="plan-h">Full-body plan</h2>
+      <p class="muted small" id="plan-name"></p>
+      <ul id="plan-notes" class="notes"></ul>
+      <p id="plan-focus" class="small"></p>
+    </section>
+
+    <section class="card" data-view="plan" aria-labelledby="session-h">
+      <div class="session-head">
+        <h2 id="session-h">Session</h2>
+        <div class="seg" id="day-picker" role="group" aria-label="Session"></div>
+      </div>
+      <p id="session-title" class="muted"></p>
+      <div id="exercises"></div>
+      <div class="buttons">
+        <button type="button" id="finish-session">Save session and add to daily log</button>
+        <button type="button" id="clear-session" class="secondary">Clear this date's session</button>
+      </div>
+      <p id="session-msg" class="small" role="status"></p>
+    </section>
+
+    <section class="card" data-view="log body plan" aria-labelledby="data-h">
+      <h2 id="data-h">Your data</h2>
+      <p class="muted small">Everything is stored only in this browser. Export a backup now and then.</p>
+      <div class="buttons">
+        <button type="button" id="export">Export backup</button>
+        <label class="button">Import backup<input type="file" id="import" accept="application/json" hidden></label>
+      </div>
+      <p id="data-msg" class="small" role="status"></p>
+    </section>
+  </main>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
