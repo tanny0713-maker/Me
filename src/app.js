@@ -7,7 +7,9 @@ import {
   weekdayOf,
   pendingRecurring,
   workoutKcal,
+  dayType,
 } from './calc.js';
+import { GOAL_TEXT, readGoal, goalProgress } from './goal.js';
 import { loadState, saveState, getDay, updateDay, normalizeState } from './store.js';
 import { SCAN_FIELDS, normalizeScan, sortScans, assessProgress, profileFromScan } from './inbody.js';
 import {
@@ -159,7 +161,7 @@ function renderSummary(day, s) {
   $('#s-steps-kcal').textContent = `${fmt(s.steps)} kcal`;
 
   const msg = $('#s-target-msg');
-  const trained = s.exercise > 0;
+  const trained = s.exercise > 0 || s.planned > 0;
   if (day.meals.length === 0) {
     msg.textContent = `Aim for about ${fmt(s.target)} kcal and ${s.proteinTarget} g protein today${trained ? ' (training day)' : ''}.`;
   } else if (s.vsTarget < -150) {
@@ -238,6 +240,57 @@ function renderWeek() {
 }
 
 // ---- body (InBody) ---------------------------------------------------------
+
+function renderGoal() {
+  $('#goal-text').textContent = GOAL_TEXT;
+  const p = state.profile;
+  const rest = summarizeDay({ meals: [], workouts: [] }, p);
+  const train = summarizeDay({ meals: [], workouts: [{ activity: 'strength_session', minutes: 60 }] }, p);
+  const tile = (label, value, note) => {
+    const t = make('div', { className: 'goal-tile' });
+    t.append(make('span', { className: 'stat-label' }, label), make('strong', {}, value), make('span', { className: 'small muted' }, note));
+    return t;
+  };
+  $('#goal-targets').replaceChildren(
+    tile('Training day', `${fmt(train.target)} kcal`, '60 min full body'),
+    tile('Rest day', `${fmt(rest.target)} kcal`, `+${fmt(p.surplusKcal || 0)} kcal surplus`),
+    tile('Protein', `${rest.proteinTarget} g`, 'every day'),
+  );
+
+  const goal = readGoal(p);
+  const scans = sortScans(state.scans.map(normalizeScan));
+  const f = $('#goal-form');
+  for (const k of ['weightKg', 'bodyFatPct', 'smmKg']) {
+    if (document.activeElement !== f.elements[k]) f.elements[k].value = goal[k] ?? '';
+  }
+  const rows = goalProgress(scans, goal);
+  $('#goal-progress').replaceChildren(
+    ...rows.map((r) => {
+      const row = make('div', { className: `goal-row ${r.key}` });
+      const head = make('div', { className: 'macro-head' });
+      const now = r.now == null ? '–' : `${fmt1(r.now)} ${r.unit}`;
+      const target = r.goal == null ? 'no goal set' : `goal ${fmt1(r.goal)} ${r.unit}`;
+      head.append(make('strong', {}, r.label), make('span', {}, `${now} · ${target}`));
+      const bar = make('div', { className: 'bar' });
+      const fill = make('div');
+      fill.style.width = `${Math.round((r.pct ?? 0) * 100)}%`;
+      bar.append(fill);
+      let note = '';
+      if (r.left === 0) note = 'Goal reached. Hold it there.';
+      else if (r.left != null) note = `${fmt1(r.left)} ${r.unit} to go${r.key === 'bodyFatPct' ? ' (down)' : r.key === 'smmKg' ? ' (up)' : ''}.`;
+      else if (r.now != null) note = 'Set a goal number below to track this.';
+      row.append(head, bar, make('p', { className: 'small muted' }, note));
+      return row;
+    }),
+  );
+  const a = assessProgress(scans.at(-2), scans.at(-1));
+  $('#goal-status').textContent = !scans.length
+    ? 'Add an InBody scan to see progress.'
+    : a
+    ? `Latest change: ${a.message}`
+    : `Based on your scan of ${scans.at(-1).date}. Rescan every 4 to 6 weeks to see the trend.`;
+  $('#goal-adder').open = $('#goal-adder').open || (goal.weightKg == null && goal.bodyFatPct == null && goal.smmKg == null);
+}
 
 function renderBody() {
   const scans = sortScans(state.scans.map(normalizeScan));
@@ -373,9 +426,20 @@ function renderWeekPlan() {
       const wd = weekdayOf(iso);
       const w = PLAN.week[wd];
       const done = doneOn(iso);
-      const kind = done ? 'done' : w.session ? 'lift' : w.tennis ? 'tennis' : 'rest';
+      const pick = state.days[iso]?.dayType;
+      const kind = done ? 'done' : pick === 'rest' ? 'rest' : pick === 'train' ? 'lift' : w.session ? 'lift' : w.tennis ? 'tennis' : 'rest';
+      const what = done
+        ? `✓ ${done.label}`
+        : pick === 'rest'
+        ? 'Rest'
+        : pick === 'train'
+        ? 'Full body'
+        : w.session
+        ? `Session ${w.session}`
+        : w.tennis
+        ? 'Tennis'
+        : 'Rest';
       const li = make('li', { className: `wk ${kind}${iso === date ? ' today' : ''}` });
-      const what = done ? `✓ ${done.label}` : w.session ? `Session ${w.session}` : w.tennis ? 'Tennis' : 'Rest';
       li.append(make('span', { className: 'wk-day' }, WEEKDAYS[wd]), make('span', { className: 'wk-what' }, what));
       li.title = done ? `Done: ${done.label}` : w.note;
       return li;
@@ -384,6 +448,10 @@ function renderWeekPlan() {
   const done = doneOn(date);
   $('#week-note').textContent = done
     ? `Training day: ${done.label}${done.minutes ? `, ${done.minutes} min` : ''}. Your calorie target includes it.`
+    : state.days[date]?.dayType === 'rest'
+    ? 'Rest day today (your choice). Walk 7,000 to 10,000 steps.'
+    : state.days[date]?.dayType === 'train'
+    ? 'Full body day today (your choice). Pick a routine below.'
     : `Planned: ${PLAN.week[today].note}`;
 }
 
@@ -673,6 +741,39 @@ function renderProfile(s) {
   $('#bmr-note').textContent = `BMR ${fmt(s.bmr)} kcal, from ${methods[s.bmrMethod]}.`;
 }
 
+/** Today's training or rest status, and what a planned session would burn. */
+function dayPlan(iso = date) {
+  const day = getDay(state, iso);
+  const w = PLAN.week[weekdayOf(iso)];
+  const dt = dayType(day, Boolean(w.session || w.tennis));
+  if (dt.type !== 'train' || dt.locked) return { ...dt, plannedKcal: 0, label: null, minutes: 0 };
+  // An unpicked tennis day plans the lesson; otherwise a full-body routine.
+  if (w.tennis && !dt.chosen) {
+    return { ...dt, plannedKcal: workoutKcal({ activity: 'tennis', minutes: 60 }, state.profile.weightKg), label: 'Tennis lesson', minutes: 60 };
+  }
+  const key = currentPlanDay();
+  const minutes = estimateSessionMinutes(chosenExercises(key).map((c) => c.ex));
+  return { ...dt, plannedKcal: strengthKcal(minutes, state.profile.weightKg), label: PLAN.days[key].title, minutes, key };
+}
+
+function renderDayType(dp, s) {
+  for (const b of document.querySelectorAll('[data-daytype]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.daytype === dp.type));
+    b.disabled = dp.locked;
+  }
+  const sub = $('#daytype-sub');
+  const go = $('#daytype-go');
+  go.hidden = dp.type !== 'train' || dp.locked;
+  if (dp.locked) {
+    sub.textContent = `You logged ${fmt(s.exercise)} kcal of training, so today counts as a training day.`;
+  } else if (dp.type === 'train') {
+    sub.textContent = `${dp.label}, about ${dp.minutes} min. ${fmt(dp.plannedKcal)} kcal is added to your target until you log it.`;
+    go.textContent = dp.key ? 'Open routine ›' : 'See plan ›';
+  } else {
+    sub.textContent = 'Rest day: no session planned. Walk 7,000 to 10,000 steps and keep protein up.';
+  }
+}
+
 function render() {
   $('#date').value = date;
   const todayIso = localIso();
@@ -681,7 +782,9 @@ function render() {
   $('#date-label').textContent = rel ?? pretty;
   $('#date-sub').textContent = rel ? pretty : '';
   const day = getDay(state, date);
-  const s = summarizeDay(day, state.profile);
+  const dp = dayPlan();
+  const s = summarizeDay(day, state.profile, { plannedKcal: dp.plannedKcal });
+  renderDayType(dp, s);
 
   $('#meal-list').replaceChildren(
     ...day.meals.map((m, i) => {
@@ -734,6 +837,7 @@ function render() {
   renderWeek();
   renderProfile(s);
   renderBody();
+  renderGoal();
   renderPlan();
 
   for (const el of document.querySelectorAll('[data-view]')) {
@@ -768,6 +872,24 @@ $('#quick-adds').replaceChildren(
     return b;
   }),
 );
+
+for (const b of document.querySelectorAll('[data-daytype]')) {
+  b.addEventListener('click', () => {
+    const pick = b.dataset.daytype;
+    commit(
+      updateDay(state, date, (d) => {
+        d.dayType = pick;
+        return d;
+      }),
+    );
+  });
+}
+
+$('#daytype-go').addEventListener('click', () => {
+  tab = 'plan';
+  render();
+  $('#session-title').scrollIntoView({ block: 'start' });
+});
 
 for (const b of document.querySelectorAll('[data-tab]')) {
   b.addEventListener('click', () => {
@@ -919,6 +1041,14 @@ $('#steps').addEventListener('change', (e) => {
       return d;
     }),
   );
+});
+
+$('#goal-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = formValues(e.target);
+  commit({ ...state, profile: { ...state.profile, goal: { weightKg: numOrNull(v.weightKg), bodyFatPct: numOrNull(v.bodyFatPct), smmKg: numOrNull(v.smmKg) } } });
+  $('#goal-adder').open = false;
+  $('#goal-status').textContent = 'Goal saved.';
 });
 
 $('#profile-form').addEventListener('submit', (e) => {

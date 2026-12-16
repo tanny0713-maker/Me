@@ -49,6 +49,15 @@
       </div>
       <p id="s-target-msg" class="hero-msg"></p>
 
+      <div class="daytype" role="group" aria-labelledby="daytype-h">
+        <span id="daytype-h" class="daytype-label">Today is a</span>
+        <div class="seg">
+          <button type="button" data-daytype="train" aria-pressed="false">Full body day</button>
+          <button type="button" data-daytype="rest" aria-pressed="false">Rest day</button>
+        </div>
+        <p class="daytype-sub small"><span id="daytype-sub"></span> <button type="button" id="daytype-go" class="link-btn" hidden>Open routine ›</button></p>
+      </div>
+
       <div class="macros">
         <div class="macro protein">
           <div class="macro-head"><strong>Protein</strong><span id="s-protein">0</span></div>
@@ -159,6 +168,23 @@
       </details>
     </section>
 
+    <section class="card goal-card" data-view="body" id="goal" aria-labelledby="goal-h">
+      <div class="card-head"><h2 id="goal-h">My goal</h2></div>
+      <p id="goal-text" class="goal-text"></p>
+      <div class="goal-targets" id="goal-targets"></div>
+      <div id="goal-progress" class="goal-progress"></div>
+      <p id="goal-status" class="small muted" role="status"></p>
+      <details class="adder" id="goal-adder">
+        <summary>Edit goal numbers</summary>
+        <form id="goal-form" class="grid-form">
+          <label>Goal weight (kg) <input name="weightKg" type="number" inputmode="decimal" min="30" max="250" step="0.1"></label>
+          <label>Goal body fat (%) <input name="bodyFatPct" type="number" inputmode="decimal" min="8" max="60" step="0.1"></label>
+          <label>Goal muscle, SMM (kg) <input name="smmKg" type="number" inputmode="decimal" min="10" max="80" step="0.1"></label>
+          <button type="submit">Save goal</button>
+        </form>
+      </details>
+    </section>
+
     <section class="card" data-view="body" aria-labelledby="body-h">
       <h2 id="body-h">InBody scans</h2>
       <div id="body-stats" class="stats"></div>
@@ -265,7 +291,7 @@
     </button>
     <button type="button" role="tab" data-tab="body" aria-selected="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg>
-      <span>Body</span>
+      <span>Goal &amp; body</span>
     </button>
   </nav>
   <div id="toast" class="toast" role="status" hidden></div>

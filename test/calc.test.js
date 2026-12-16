@@ -173,3 +173,22 @@ test('tennis is offered on Monday and Saturday until it is logged', () => {
   const logged = { workouts: [{ activity: 'tennis', minutes: 60, recurring: true }] };
   assert.equal(pendingRecurring(p, logged, '2026-12-19').length, 0);
 });
+
+import { dayType as dayTypeFn, summarizeDay as summarize2, DEFAULT_PROFILE as DP } from '../src/calc.js';
+
+test('dayType: logged workout wins, then choice, then schedule', () => {
+  assert.deepEqual(dayTypeFn({ workouts: [{ activity: 'tennis', minutes: 60 }], dayType: 'rest' }, false), { type: 'train', locked: true, chosen: false });
+  assert.equal(dayTypeFn({ workouts: [], dayType: 'rest' }, true).type, 'rest');
+  assert.equal(dayTypeFn({ workouts: [], dayType: 'train' }, false).type, 'train');
+  assert.equal(dayTypeFn({ workouts: [] }, true).type, 'train');
+  assert.equal(dayTypeFn(undefined, false).type, 'rest');
+});
+
+test('summarizeDay adds planned kcal only until a workout is logged', () => {
+  const base = summarize2({ meals: [], workouts: [] }, DP);
+  const planned = summarize2({ meals: [], workouts: [] }, DP, { plannedKcal: 230 });
+  assert.equal(planned.target - base.target, 230);
+  assert.equal(planned.burn, base.burn);
+  const logged = summarize2({ meals: [], workouts: [{ activity: 'strength_session', minutes: 60 }] }, DP, { plannedKcal: 230 });
+  assert.equal(logged.planned, 0);
+});

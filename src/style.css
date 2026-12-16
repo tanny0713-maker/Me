@@ -428,3 +428,24 @@ h1, h2, h3, #date-label, .routine strong { color: var(--head-ink); }
 .monogram { background: var(--accent); }
 .sync-dot { background: var(--lime); }
 .toast { background: var(--head-ink); }
+
+/* ---- day type choice and goal card (flat) ---- */
+.daytype { margin: 14px 0 6px; padding: 12px; border-radius: 14px; background: var(--soft); }
+.daytype-label { display: block; font-family: 'Outfit', sans-serif; font-weight: 600; color: var(--head-ink); margin-bottom: 8px; }
+.daytype .seg { gap: 8px; }
+.daytype .seg button { flex: 1; min-height: 44px; border-radius: 12px; font-weight: 700; font-size: 0.95rem; }
+.daytype .seg button:disabled { opacity: 0.55; }
+.daytype .seg button[aria-pressed="true"]:disabled { opacity: 1; }
+.daytype .seg button[data-daytype="rest"][aria-pressed="true"] { background: var(--lime); border-color: var(--lime); }
+.daytype-sub { margin: 8px 0 0; color: var(--muted); }
+.daytype-sub .link-btn { display: inline; min-height: 0; padding: 0; }
+
+.goal-text { font-family: 'Outfit', sans-serif; font-size: 1.05rem; color: var(--head-ink); margin: 0 0 12px; }
+.goal-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.goal-tile { background: var(--soft); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.goal-tile strong { font-family: 'Outfit', sans-serif; font-size: 1.1rem; color: var(--text); }
+.goal-row { margin-bottom: 10px; }
+.goal-row p { margin: 4px 0 0; }
+.goal-row.smmKg .bar > div { background: var(--rose); }
+.goal-row.bodyFatPct .bar > div { background: var(--accent); }
+.goal-row.weightKg .bar > div { background: var(--lime); }

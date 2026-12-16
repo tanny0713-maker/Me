@@ -31,6 +31,7 @@ export function normalizeState(data) {
       workouts: Array.isArray(day?.workouts) ? day.workouts : [],
       steps: Number(day?.steps) || 0,
       ...(typeof day?.note === 'string' && day.note ? { note: day.note } : {}),
+      ...(day?.dayType === 'train' || day?.dayType === 'rest' ? { dayType: day.dayType } : {}),
     };
   }
   const scans = Array.isArray(data.scans)

@@ -137,6 +137,17 @@ export function weekdayOf(iso) {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
+/**
+ * Whether a date is a training or a rest day. A logged workout always makes
+ * it training; otherwise the person's own choice wins over the schedule.
+ * scheduled: true when the weekly plan has a session or tennis that day.
+ */
+export function dayType(day, scheduled) {
+  if ((day?.workouts ?? []).length > 0) return { type: 'train', locked: true, chosen: false };
+  if (day?.dayType === 'train' || day?.dayType === 'rest') return { type: day.dayType, locked: false, chosen: true };
+  return { type: scheduled ? 'train' : 'rest', locked: false, chosen: false };
+}
+
 /** Recurring activities planned for a date that are not logged yet. */
 export function pendingRecurring(profile, day, iso) {
   const wd = weekdayOf(iso);
@@ -151,7 +162,7 @@ export function pendingRecurring(profile, day, iso) {
  * balance = intake - burn (positive is a surplus, negative a deficit)
  * vsTarget = intake - target (positive means over the target)
  */
-export function summarizeDay(day, profile) {
+export function summarizeDay(day, profile, opts = {}) {
   const meals = day?.meals ?? [];
   const workouts = day?.workouts ?? [];
   const { kcal: bmrKcal, method: bmrMethod } = bmr(profile);
@@ -166,7 +177,10 @@ export function summarizeDay(day, profile) {
   const carbs = round(meals.reduce((s, m) => s + (Number(m.carbs) || 0), 0));
   const fat = round(meals.reduce((s, m) => s + (Number(m.fat) || 0), 0));
 
-  const target = burn + round(Number(profile.surplusKcal) || 0);
+  // A planned training day that has nothing logged yet still gets fuel for
+  // the session ahead; once a workout is logged its real burn is used.
+  const planned = exercise === 0 ? Math.max(0, round(Number(opts.plannedKcal) || 0)) : 0;
+  const target = burn + planned + round(Number(profile.surplusKcal) || 0);
   const macros = macroTargets(profile, target);
 
   return {
@@ -176,6 +190,7 @@ export function summarizeDay(day, profile) {
     exercise,
     steps,
     burn,
+    planned,
     intake,
     protein,
     carbs,
