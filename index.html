@@ -35,6 +35,7 @@
       </div>
       <div class="bar" aria-hidden="true"><div id="s-bar"></div></div>
       <p id="s-target-msg" class="muted"></p>
+      <p id="day-note" class="day-note" hidden></p>
       <div class="protein">
         <div class="protein-head"><strong>Protein</strong><span id="s-protein">0</span></div>
         <div class="bar thin" aria-hidden="true"><div id="s-protein-bar"></div></div>
@@ -155,7 +156,15 @@
       <p id="plan-focus" class="small"></p>
     </section>
 
-    <section class="card" data-view="plan" aria-labelledby="session-h">
+    <section class="card" data-view="plan" id="free-session" aria-labelledby="free-title" hidden>
+      <h2 id="free-title">Workout</h2>
+      <p id="free-meta" class="estimate"></p>
+      <ul id="free-list" class="free-list"></ul>
+      <p id="free-note" class="day-note"></p>
+      <button type="button" id="clear-free" class="secondary">Clear this date's workout</button>
+    </section>
+
+    <section class="card" data-view="plan" id="plan-session" aria-labelledby="session-h">
       <div class="session-head">
         <h2 id="session-h">Session</h2>
         <div class="seg" id="day-picker" role="group" aria-label="Session"></div>

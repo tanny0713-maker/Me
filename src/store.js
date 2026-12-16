@@ -30,6 +30,7 @@ export function normalizeState(data) {
       meals: Array.isArray(day?.meals) ? day.meals : [],
       workouts: Array.isArray(day?.workouts) ? day.workouts : [],
       steps: Number(day?.steps) || 0,
+      ...(typeof day?.note === 'string' && day.note ? { note: day.note } : {}),
     };
   }
   const scans = Array.isArray(data.scans)

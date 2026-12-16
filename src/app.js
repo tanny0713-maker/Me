@@ -26,6 +26,7 @@ import {
   finisherKcal,
   finisherMinutes,
   scheduledSession,
+  findExercise,
 } from './plan.js';
 import { restPhases, intervalPhases, phaseAt, formatClock } from './timer.js';
 import { lineChart } from './chart.js';
@@ -316,9 +317,16 @@ function renderPlan() {
   $('#plan-focus').textContent = `Weekly working sets: glutes ${focus.glutes}, shoulders ${focus.shoulders}.`;
 
   renderWeekPlan();
+  const saved = state.sessions[date];
+  const free = saved && !PLAN.days[saved.day];
+  $('#plan-session').hidden = Boolean(free);
+  $('#free-session').hidden = !free;
+  if (free) {
+    renderFreeSession(saved);
+    return;
+  }
   const key = currentPlanDay();
   const day = PLAN.days[key];
-  const saved = state.sessions[date];
   $('#day-picker').replaceChildren(
     ...DAY_ORDER.map((k) => {
       const b = make('button', { type: 'button' }, k);
@@ -416,6 +424,27 @@ function renderPlan() {
 
   $('#clear-session').hidden = !saved;
   updateSessionEstimate();
+}
+
+/** A workout that was logged as-is (for example from a message). */
+function renderFreeSession(saved) {
+  const workout = getDay(state, date).workouts.find((w) => w.fromPlan);
+  $('#free-title').textContent = saved.title || 'Workout';
+  $('#free-meta').textContent = `${workout ? `About ${workout.minutes} min · ${fmt(workout.kcal)} kcal · ` : ''}volume ${fmt(
+    sessionVolume(saved),
+  )} kg${saved.warmups ? ` · ${saved.warmups} warm-up sets not counted` : ''}`;
+  $('#free-list').replaceChildren(
+    ...Object.entries(saved.sets).map(([id, sets]) => {
+      const li = make('li');
+      li.append(
+        make('strong', {}, saved.names?.[id] ?? findExercise(id)?.name ?? id),
+        make('span', { className: 'muted small' }, sets.map((st) => `${st.kg ? `${st.kg} kg` : 'body weight'} × ${st.reps}`).join(' · ')),
+      );
+      return li;
+    }),
+  );
+  $('#free-note').textContent = saved.note ? `“${saved.note}”` : '';
+  $('#free-note').hidden = !saved.note;
 }
 
 function readSessionInputs() {
@@ -557,6 +586,8 @@ function render() {
   );
 
   if (document.activeElement !== $('#steps')) $('#steps').value = day.steps || '';
+  $('#day-note').textContent = day.note ?? '';
+  $('#day-note').hidden = !day.note;
 
   // One-tap regular activities (tennis on Monday and Saturday).
   $('#recurring').replaceChildren(
@@ -681,6 +712,7 @@ $('#finish-session').addEventListener('click', () => {
   )} kcal, added to your daily log.`;
 });
 
+$('#clear-free').addEventListener('click', () => $('#clear-session').click());
 $('#clear-session').addEventListener('click', () => {
   const { [date]: _removed, ...rest } = state.sessions;
   const next = updateDay({ ...state, sessions: rest }, date, (d) => {

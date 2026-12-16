@@ -353,3 +353,20 @@ export function weeklySetsByFocus(plan = PLAN) {
   }
   return out;
 }
+
+/**
+ * Minutes for a session logged freely (not from the A/B/C screen).
+ * `sets` maps exercise id -> working sets; `warmups` is a count of warm-up
+ * sets, which take time but don't count for progression. Unknown exercises
+ * use 90 s rest.
+ */
+export function estimateLoggedMinutes(sets, warmups = 0) {
+  let secs = WARMUP_MINUTES * 60 + warmups * 60;
+  for (const [id, list] of Object.entries(sets ?? {})) {
+    if (!list.length) continue;
+    const ex = findExercise(id) ?? { rest: 90 };
+    for (const st of list) secs += setWorkSeconds(ex, st.reps);
+    secs += (list.length - 1) * ex.rest + 30;
+  }
+  return Math.round(secs / 60);
+}

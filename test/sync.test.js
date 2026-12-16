@@ -114,3 +114,30 @@ test('applyInbox handles scans and profile updates', () => {
   assert.equal(r.state.profile.hacked, undefined);
   assert.equal(r.state.profile.age, 38);
 });
+
+test('applyInbox logs a free workout with working sets, time, calories and a note', () => {
+  const start = { ...emptyState(), profile: { ...emptyState().profile, weightKg: 57.6 } };
+  const r = applyInbox(start, [
+    {
+      id: 'w1', type: 'session', date: '2026-12-16', title: 'Glute day', note: 'Strong after breakfast', warmups: 2,
+      exercises: [
+        { id: 'smith_squat', name: 'Smith squat', sets: [{ kg: 30, reps: 6 }, { kg: 30, reps: 6 }] },
+        { name: 'Bent-over fly', sets: [{ kg: 4, reps: 8 }] },
+        { name: 'Empty', sets: [] },
+      ],
+    },
+    { id: 'n1', type: 'note', date: '2026-12-16', text: 'Felt strong' },
+  ]);
+  assert.deepEqual(r.done, ['w1', 'n1']);
+  const sess = r.state.sessions['2026-12-16'];
+  assert.equal(sess.day, 'free');
+  assert.deepEqual(Object.keys(sess.sets), ['smith_squat', 'custom_bent_over_fly']);
+  assert.equal(sess.names.custom_bent_over_fly, 'Bent-over fly');
+  const w = r.state.days['2026-12-16'].workouts;
+  assert.equal(w.length, 1);
+  assert.equal(w[0].activity, 'strength_session');
+  assert.ok(w[0].minutes > 10 && w[0].kcal > 0);
+  assert.equal(r.state.days['2026-12-16'].note, 'Felt strong');
+  // applying the same note again doesn't duplicate it
+  assert.equal(applyInbox(r.state, [{ id: 'n2', type: 'note', date: '2026-12-16', text: 'Felt strong' }]).state.days['2026-12-16'].note, 'Felt strong');
+});

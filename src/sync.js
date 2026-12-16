@@ -55,6 +55,8 @@ export function createSaver(write, onStatus = () => {}) {
   };
 }
 
+import { estimateLoggedMinutes, strengthKcal } from './plan.js';
+
 const PROFILE_KEYS = ['sex', 'age', 'heightCm', 'weightKg', 'bodyFatPct', 'measuredBmr', 'surplusKcal', 'proteinPerKg', 'fatPerKg'];
 const SCAN_KEYS = ['weightKg', 'smmKg', 'fatMassKg', 'bodyFatPct', 'bmr', 'visceralFat', 'score'];
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
@@ -66,6 +68,10 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
  * - meal:    { date, name, kcal, protein, carbs, fat } (macros in grams)
  * - scan:    { date, weightKg, smmKg, fatMassKg, bodyFatPct, bmr, visceralFat, score }
  * - profile: any of { age, heightCm, weightKg, bodyFatPct, measuredBmr, ... }
+ * - session: { date, title, note, warmups, exercises: [{ id, name, sets: [{ kg, reps }] }] }
+ *            a workout logged freely; working sets only (warm-ups are a count).
+ *            Its time and calories are worked out like any other session.
+ * - note:    { date, text } a note for the day
  * Meals are merged once (by inboxId); scans replace a scan on the same date;
  * profile fields overwrite. Malformed entries are ignored and left alone.
  * Returns { state, added: [merged entries], done: [ids safe to delete] }.
@@ -105,6 +111,47 @@ export function applyInbox(state, entries) {
       next = { ...next, scans: [...(next.scans ?? []).filter((x) => x.date !== e.date), scan].sort((x, y) => x.date.localeCompare(y.date)) };
       done.push(e.id);
       added.push({ type, id: e.id, name: `InBody scan ${e.date}` });
+    } else if (type === 'session') {
+      if (!isDate(e.date) || !Array.isArray(e.exercises)) continue;
+      const sets = {};
+      const names = {};
+      for (const x of e.exercises) {
+        const name = typeof x?.name === 'string' ? x.name.trim().slice(0, 80) : '';
+        const id = typeof x?.id === 'string' && /^[a-z0-9_]+$/.test(x.id) ? x.id : `custom_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+        const list = (Array.isArray(x?.sets) ? x.sets : [])
+          .map((st) => ({ kg: num(st?.kg) ?? 0, reps: num(st?.reps) ?? 0 }))
+          .filter((st) => st.reps > 0);
+        if (!list.length || id === 'custom_') continue;
+        sets[id] = list;
+        names[id] = name || id;
+      }
+      if (!Object.keys(sets).length) continue;
+      const warmups = Math.max(0, num(e.warmups) ?? 0);
+      const minutes = estimateLoggedMinutes(sets, warmups);
+      const kcal = strengthKcal(minutes, next.profile.weightKg);
+      const title = typeof e.title === 'string' && e.title.trim() ? e.title.trim().slice(0, 60) : 'Workout';
+      const note = typeof e.note === 'string' ? e.note.trim().slice(0, 500) : '';
+      next = {
+        ...next,
+        sessions: { ...next.sessions, [e.date]: { day: 'free', title, note, sets, names, warmups } },
+      };
+      const day = next.days[e.date] ?? { meals: [], workouts: [], steps: 0 };
+      const workouts = [
+        ...day.workouts.filter((w) => !w.fromPlan),
+        { activity: 'strength_session', minutes, kcal, fromPlan: true, label: title },
+      ];
+      next = { ...next, days: { ...next.days, [e.date]: { ...day, workouts } } };
+      done.push(e.id);
+      added.push({ type, id: e.id, name: `${title} (${minutes} min, ${kcal} kcal)` });
+    } else if (type === 'note') {
+      if (!isDate(e.date) || typeof e.text !== 'string' || !e.text.trim()) continue;
+      const day = next.days[e.date] ?? { meals: [], workouts: [], steps: 0 };
+      const text = e.text.trim().slice(0, 500);
+      if (!(day.note ?? '').includes(text)) {
+        next = { ...next, days: { ...next.days, [e.date]: { ...day, note: day.note ? `${day.note}\n${text}` : text } } };
+      }
+      done.push(e.id);
+      added.push({ type, id: e.id, name: 'a note' });
     } else if (type === 'profile') {
       const patch = {};
       for (const k of PROFILE_KEYS) {
