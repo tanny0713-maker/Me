@@ -1,7 +1,33 @@
-import { ACTIVITIES, PROTEIN_QUICK_ADDS, summarizeDay, summarizeRange, lastNDates } from './calc.js';
+import {
+  ACTIVITIES,
+  PROTEIN_QUICK_ADDS,
+  summarizeDay,
+  summarizeRange,
+  lastNDates,
+  weekdayOf,
+  pendingRecurring,
+  workoutKcal,
+} from './calc.js';
 import { loadState, saveState, getDay, updateDay, normalizeState } from './store.js';
 import { SCAN_FIELDS, normalizeScan, sortScans, assessProgress, profileFromScan } from './inbody.js';
-import { PLAN, DAY_ORDER, nextPlanDay, lastSetsFor, suggestNext, sessionVolume, weeklySetsByFocus } from './plan.js';
+import {
+  PLAN,
+  DAY_ORDER,
+  nextPlanDay,
+  lastSetsFor,
+  suggestNext,
+  sessionVolume,
+  weeklySetsByFocus,
+  exerciseOptions,
+  chooseOption,
+  findFinisher,
+  estimateSessionMinutes,
+  strengthKcal,
+  finisherKcal,
+  finisherMinutes,
+  scheduledSession,
+} from './plan.js';
+import { restPhases, intervalPhases, phaseAt, formatClock } from './timer.js';
 import { lineChart } from './chart.js';
 import { connectCloud, reconcile, createSaver, artifactDownloads, applyInbox } from './sync.js';
 
@@ -231,112 +257,165 @@ function renderBody() {
 // ---- workout plan ----------------------------------------------------------
 
 function currentPlanDay() {
-  return state.sessions[date]?.day ?? planDay ?? nextPlanDay(
-    Object.fromEntries(Object.entries(state.sessions).filter(([d]) => d < date)),
+  return (
+    state.sessions[date]?.day ??
+    planDay ??
+    scheduledSession(weekdayOf(date)) ??
+    nextPlanDay(Object.fromEntries(Object.entries(state.sessions).filter(([d]) => d < date)))
   );
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function renderWeekPlan() {
+  const today = weekdayOf(date);
+  $('#week-plan').replaceChildren(
+    ...[1, 2, 3, 4, 5, 6, 0].map((wd) => {
+      const w = PLAN.week[wd];
+      const li = make('li', { className: `wk ${w.session ? 'lift' : w.tennis ? 'tennis' : 'rest'}${wd === today ? ' today' : ''}` });
+      li.append(
+        make('span', { className: 'wk-day' }, WEEKDAYS[wd]),
+        make('span', { className: 'wk-what' }, w.session ? `Session ${w.session}` : w.tennis ? 'Tennis' : 'Rest'),
+      );
+      li.title = w.note;
+      return li;
+    }),
+  );
+  $('#week-note').textContent = PLAN.week[today].note;
+}
+
+/** The exercises of a session, with the person's chosen swaps applied. */
+function chosenExercises(key) {
+  const saved = state.sessions[date];
+  const choices = { ...state.planChoices, ...(saved?.day === key ? saved.choices : {}) };
+  return PLAN.days[key].exercises.map((slot) => ({ slot, ex: chooseOption(slot, choices[slot.id]) }));
+}
+
+function chosenFinisher() {
+  const saved = state.sessions[date];
+  if (saved && 'finisher' in saved) return saved.finisher ? findFinisher(saved.finisher) : null;
+  const id = state.planChoices.finisher;
+  return id === 'none' ? null : findFinisher(id ?? PLAN.finishers[0].id);
+}
+
+const restLabel = (secs) => (secs >= 60 ? formatClock(secs) : `${secs}s`);
+const prescription = (ex) =>
+  `${ex.sets} sets × ${ex.repMin}–${ex.repMax}${ex.unit === 'sec' ? ' s' : ' reps'} · rest ${restLabel(ex.rest)}`;
+
+function make(tag, props = {}, text) {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  if (text !== undefined) n.textContent = text;
+  return n;
 }
 
 function renderPlan() {
   $('#plan-name').textContent = PLAN.name;
-  $('#plan-notes').replaceChildren(
-    ...PLAN.notes.map((n) => {
-      const li = document.createElement('li');
-      li.textContent = n;
-      return li;
-    }),
-  );
+  $('#plan-notes').replaceChildren(...PLAN.notes.map((n) => make('li', {}, n)));
   const focus = weeklySetsByFocus();
   $('#plan-focus').textContent = `Weekly working sets: glutes ${focus.glutes}, shoulders ${focus.shoulders}.`;
 
+  renderWeekPlan();
   const key = currentPlanDay();
   const day = PLAN.days[key];
+  const saved = state.sessions[date];
   $('#day-picker').replaceChildren(
     ...DAY_ORDER.map((k) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = k;
+      const b = make('button', { type: 'button' }, k);
       b.setAttribute('aria-pressed', String(k === key));
       b.addEventListener('click', () => {
-        planDay = k;
-        if (state.sessions[date] && state.sessions[date].day !== k) {
+        if (saved && saved.day !== k) {
           $('#session-msg').textContent = 'This date already has a saved session. Clear it to switch.';
+          return;
         }
+        planDay = k;
         render();
       });
       return b;
     }),
   );
-  const saved = state.sessions[date];
-  $('#session-title').textContent = `${day.title} · about ${day.minutes} min${
-    saved ? ` · saved, volume ${fmt(sessionVolume(saved))} kg` : ''
-  }`;
+  $('#session-title').textContent = day.title + (saved ? ` · saved, volume ${fmt(sessionVolume(saved))} kg` : '');
 
   $('#exercises').replaceChildren(
-    ...day.exercises.map((ex) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'exercise';
+    ...chosenExercises(key).map(({ slot, ex }) => {
+      const wrap = make('div', { className: 'exercise' });
       wrap.dataset.id = ex.id;
-      const h = document.createElement('div');
-      h.className = 'ex-head';
-      const name = document.createElement('strong');
-      name.textContent = ex.name;
-      const meta = document.createElement('span');
-      meta.className = 'muted small';
-      const unit = ex.unit === 'sec' ? 's' : '';
-      meta.textContent = `${ex.sets} × ${ex.repMin}–${ex.repMax}${unit} · rest ${ex.rest}s`;
-      h.append(name);
-      if (ex.focus) {
-        const tag = document.createElement('span');
-        tag.className = `tag ${ex.focus}`;
-        tag.textContent = ex.focus;
-        h.append(tag);
+
+      const h = make('div', { className: 'ex-head' });
+      h.append(make('strong', {}, ex.name));
+      if (ex.focus) h.append(make('span', { className: `tag ${ex.focus}` }, ex.focus));
+
+      const presc = make('div', { className: 'presc' });
+      presc.append(make('span', {}, prescription(ex)));
+      const restBtn = make('button', { type: 'button', className: 'timer-btn' }, `⏱ Rest ${restLabel(ex.rest)}`);
+      restBtn.setAttribute('aria-label', `Start ${ex.rest} second rest timer`);
+      restBtn.addEventListener('click', () => startTimer(restPhases(ex.rest), `Rest · ${ex.name}`));
+      presc.append(restBtn);
+
+      const swap = make('select', { className: 'swap' });
+      swap.setAttribute('aria-label', `Options for ${slot.name}`);
+      for (const o of exerciseOptions(slot)) {
+        const opt = new Option(`${o.name} · ${o.sets}×${o.repMin}–${o.repMax}${o.unit === 'sec' ? 's' : ''}, rest ${restLabel(o.rest)}`, o.id);
+        opt.selected = o.id === ex.id;
+        swap.append(opt);
       }
-      h.append(meta);
+      swap.disabled = Boolean(saved);
+      swap.addEventListener('change', () => {
+        commit({ ...state, planChoices: { ...state.planChoices, [slot.id]: swap.value } });
+      });
+      const swapLabel = make('label', { className: 'swap-label small muted' }, 'Option ');
+      swapLabel.append(swap);
 
       const last = lastSetsFor(state.sessions, ex.id, date);
       const sug = suggestNext(ex, last);
-      const tip = document.createElement('p');
-      tip.className = 'muted small';
+      const tip = make('p', { className: 'muted small' });
       tip.textContent = last
         ? `Last (${last.date}): ${last.sets.map((st) => `${st.kg ? `${st.kg}kg×` : ''}${st.reps}`).join(', ')}. Next: ${
             sug.kg ? `${sug.kg} kg × ` : ''
           }${sug.reps}. ${sug.note}`
         : sug.note;
 
-      const sets = document.createElement('div');
-      sets.className = 'sets';
+      const sets = make('div', { className: 'sets' });
       const savedSets = saved?.sets?.[ex.id] ?? [];
+      const unit = ex.unit === 'sec' ? 's' : '';
       for (let i = 0; i < ex.sets; i++) {
-        const row = document.createElement('div');
-        row.className = 'set';
-        const lbl = document.createElement('span');
-        lbl.className = 'muted small';
-        lbl.textContent = `Set ${i + 1}`;
-        const kg = document.createElement('input');
-        kg.type = 'number';
-        kg.min = '0';
-        kg.step = '0.5';
-        kg.placeholder = sug.kg ? `${sug.kg} kg` : 'kg';
+        const row = make('div', { className: 'set' });
+        const kg = make('input', { type: 'number', min: '0', step: '0.5', placeholder: sug.kg ? `${sug.kg} kg` : 'kg' });
         kg.setAttribute('aria-label', `${ex.name} set ${i + 1} kg`);
         kg.dataset.field = 'kg';
         kg.value = savedSets[i]?.kg ?? '';
-        const reps = document.createElement('input');
-        reps.type = 'number';
-        reps.min = '0';
-        reps.step = '1';
-        reps.placeholder = `${sug.reps}${unit || ' reps'}`;
+        if (ex.unit === 'sec' || !ex.increment) kg.placeholder = ex.unit === 'sec' ? '' : 'kg (opt.)';
+        if (ex.unit === 'sec') kg.hidden = true;
+        const reps = make('input', { type: 'number', min: '0', step: '1', placeholder: `${sug.reps}${unit || ' reps'}` });
         reps.setAttribute('aria-label', `${ex.name} set ${i + 1} ${ex.unit === 'sec' ? 'seconds' : 'reps'}`);
         reps.dataset.field = 'reps';
         reps.value = savedSets[i]?.reps ?? '';
-        if (ex.unit === 'sec') kg.hidden = true; // timed hold: no load
-        row.append(lbl, kg, reps);
+        row.append(make('span', { className: 'muted small' }, `Set ${i + 1}`), kg, reps);
         sets.append(row);
       }
-      wrap.append(h, tip, sets);
+      wrap.append(h, presc, swapLabel, tip, sets);
       return wrap;
     }),
   );
+
+  // Interval finisher
+  const fin = chosenFinisher();
+  const finSel = $('#finisher');
+  finSel.replaceChildren(
+    ...PLAN.finishers.map((f) => new Option(`${f.name} · ${finisherMinutes(f)} min`, f.id)),
+    new Option('No finisher today', 'none'),
+  );
+  finSel.value = fin?.id ?? 'none';
+  finSel.disabled = Boolean(saved);
+  $('#finisher-note').textContent = fin
+    ? `${fin.note} About ${finisherKcal(fin, state.profile.weightKg)} kcal.`
+    : 'Skipping intervals is fine. Steps count too.';
+  $('#start-intervals').hidden = !fin;
+  $('#finisher-done').checked = Boolean(saved?.finisherDone);
+  $('#finisher-done-row').hidden = !fin;
+
   $('#clear-session').hidden = !saved;
+  updateSessionEstimate();
 }
 
 function readSessionInputs() {
@@ -350,6 +429,91 @@ function readSessionInputs() {
     if (done.length) sets[wrap.dataset.id] = done;
   }
   return sets;
+}
+
+/** Time and calories for the session, from what is logged so far (or the plan). */
+function sessionEstimate() {
+  const key = currentPlanDay();
+  const exs = chosenExercises(key).map((c) => c.ex);
+  const logged = readSessionInputs();
+  const anyLogged = Object.keys(logged).length > 0;
+  const minutes = estimateSessionMinutes(exs, anyLogged ? logged : null);
+  const kcal = strengthKcal(minutes, state.profile.weightKg);
+  const fin = chosenFinisher();
+  const finDone = $('#finisher-done').checked;
+  const finKcal = fin && (finDone || !anyLogged) ? finisherKcal(fin, state.profile.weightKg) : 0;
+  const finMin = fin && (finDone || !anyLogged) ? finisherMinutes(fin) : 0;
+  return { key, minutes, kcal, fin, finDone, finKcal, finMin, anyLogged, logged };
+}
+
+function updateSessionEstimate() {
+  const e = sessionEstimate();
+  $('#session-estimate').textContent = e.anyLogged
+    ? `So far: about ${e.minutes + e.finMin} min and ${fmt(e.kcal + e.finKcal)} kcal burned (worked out from your sets, reps and rest).`
+    : `Planned: about ${e.minutes + e.finMin} min and ${fmt(e.kcal + e.finKcal)} kcal burned${e.fin ? ', including the finisher' : ''}.`;
+}
+
+// ---- timer -------------------------------------------------------------------
+
+let timer = null;
+
+function beep(freq = 880) {
+  try {
+    const ctx = (beep.ctx ??= new AudioContext());
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.3);
+  } catch {
+    // sound not available
+  }
+  try {
+    navigator.vibrate?.(200);
+  } catch {
+    // vibration not available
+  }
+}
+
+function startTimer(phases, label) {
+  stopTimer();
+  beep.ctx?.resume?.();
+  timer = { phases, label, start: Date.now(), lastIndex: 0 };
+  $('#timer').hidden = false;
+  tickTimer();
+  timer.id = setInterval(tickTimer, 250);
+}
+
+function stopTimer() {
+  if (timer) clearInterval(timer.id);
+  timer = null;
+  $('#timer').hidden = true;
+}
+
+function tickTimer() {
+  if (!timer) return;
+  const at = phaseAt(timer.phases, (Date.now() - timer.start) / 1000);
+  if (!at) {
+    beep(660);
+    $('#timer-phase').textContent = 'Done!';
+    $('#timer-clock').textContent = '0:00';
+    clearInterval(timer.id);
+    setTimeout(() => timer?.phases && stopTimer(), 2500);
+    return;
+  }
+  if (at.index !== timer.lastIndex) {
+    beep(at.type === 'work' ? 1040 : 700);
+    timer.lastIndex = at.index;
+  }
+  const bar = $('#timer');
+  bar.dataset.type = at.type;
+  $('#timer-label').textContent = timer.label;
+  $('#timer-phase').textContent =
+    at.rounds > 1 ? `${at.type === 'work' ? 'Work' : 'Rest'} · round ${at.round} of ${at.rounds}` : at.type === 'work' ? 'Work' : 'Rest';
+  $('#timer-clock').textContent = formatClock(at.remaining);
 }
 
 function renderProfile(s) {
@@ -385,7 +549,7 @@ function render() {
     ...day.workouts.map((w, i) => {
       const s2 = summarizeDay({ workouts: [w] }, state.profile);
       return entryItem(
-        ACTIVITIES[w.activity]?.label ?? w.activity,
+        w.label ?? ACTIVITIES[w.activity]?.label ?? w.activity,
         `${w.minutes} min · ${fmt(s2.exercise)} kcal`,
         () => removeAt('workouts', i),
       );
@@ -393,6 +557,27 @@ function render() {
   );
 
   if (document.activeElement !== $('#steps')) $('#steps').value = day.steps || '';
+
+  // One-tap regular activities (tennis on Monday and Saturday).
+  $('#recurring').replaceChildren(
+    ...pendingRecurring(state.profile, day, date).map((r) => {
+      const label = ACTIVITIES[r.activity]?.label ?? r.activity;
+      const kcal = workoutKcal(r, state.profile.weightKg);
+      const b = make('button', { type: 'button', className: 'recurring-btn' }, `✓ ${label} done · ${r.minutes} min · ${kcal} kcal`);
+      b.addEventListener('click', () => {
+        commit(
+          updateDay(state, date, (d) => {
+            d.workouts.push({ activity: r.activity, minutes: r.minutes, kcal: null, recurring: true });
+            return d;
+          }),
+        );
+      });
+      return b;
+    }),
+  );
+
+  // Live calorie estimate while typing a workout.
+  updateWorkoutEstimate();
 
   renderSummary(day, s);
   renderWeek();
@@ -461,22 +646,39 @@ $('#use-latest').addEventListener('click', () => {
   $('#use-latest-msg').textContent = `Profile updated from your ${latest.date} scan.`;
 });
 
+$('#exercises').addEventListener('input', updateSessionEstimate);
+$('#finisher-done').addEventListener('change', updateSessionEstimate);
+$('#finisher').addEventListener('change', (e) => {
+  commit({ ...state, planChoices: { ...state.planChoices, finisher: e.target.value } });
+});
+$('#start-intervals').addEventListener('click', () => {
+  const fin = chosenFinisher();
+  if (fin) startTimer(intervalPhases(fin), fin.name);
+});
+$('#timer-stop').addEventListener('click', stopTimer);
+
 $('#finish-session').addEventListener('click', () => {
-  const key = currentPlanDay();
-  const sets = readSessionInputs();
-  if (Object.keys(sets).length === 0) {
+  const e = sessionEstimate();
+  if (!e.anyLogged) {
     $('#session-msg').textContent = 'Enter reps for at least one set first.';
     return;
   }
-  const withSession = { ...state, sessions: { ...state.sessions, [date]: { day: key, sets } } };
+  const choices = Object.fromEntries(chosenExercises(e.key).map(({ slot, ex }) => [slot.id, ex.id]));
+  const session = { day: e.key, sets: e.logged, choices, finisher: e.fin?.id ?? null, finisherDone: e.finDone };
+  const withSession = { ...state, sessions: { ...state.sessions, [date]: session } };
   const next = updateDay(withSession, date, (d) => {
     d.workouts = d.workouts.filter((w) => !w.fromPlan);
-    d.workouts.push({ activity: 'strength_heavy', minutes: PLAN.days[key].minutes, kcal: null, fromPlan: true });
+    d.workouts.push({ activity: 'strength_session', minutes: e.minutes, kcal: e.kcal, fromPlan: true });
+    if (e.fin && e.finDone) {
+      d.workouts.push({ activity: 'intervals', minutes: e.finMin, kcal: e.finKcal, fromPlan: true, label: e.fin.name });
+    }
     return d;
   });
   planDay = null;
   commit(next);
-  $('#session-msg').textContent = `Session ${key} saved and added to your daily log.`;
+  $('#session-msg').textContent = `Session ${e.key} saved: about ${e.minutes + (e.finDone ? e.finMin : 0)} min and ${fmt(
+    e.kcal + (e.finDone ? e.finKcal : 0),
+  )} kcal, added to your daily log.`;
 });
 
 $('#clear-session').addEventListener('click', () => {
@@ -507,6 +709,15 @@ $('#meal-form').addEventListener('submit', (e) => {
   e.target.reset();
   e.target.elements.name.focus();
 });
+
+function updateWorkoutEstimate() {
+  const f = $('#workout-form');
+  const minutes = Number(f.elements.minutes.value) || 0;
+  const watch = f.elements.kcal.value;
+  const est = workoutKcal({ activity: f.elements.activity.value, minutes, kcal: watch === '' ? null : watch }, state.profile.weightKg);
+  $('#workout-estimate').textContent = minutes > 0 ? `≈ ${est} kcal burned${watch === '' ? ' (calculated for you)' : ' (from your watch)'}` : 'Calories are calculated for you from the activity, minutes and your weight.';
+}
+$('#workout-form').addEventListener('input', updateWorkoutEstimate);
 
 $('#workout-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -647,8 +858,12 @@ connectCloud().then(async (cloud) => {
       const r = applyInbox(state, entries);
       if (r.added.length) {
         commit(r.state);
-        const names = r.added.map((m) => m.name).join(', ');
-        showToast(`Claude added ${r.added.length === 1 ? 'a meal' : `${r.added.length} meals`}: ${names}`);
+        const meals = r.added.filter((m) => m.type === 'meal');
+        const other = r.added.filter((m) => m.type !== 'meal').map((m) => m.name);
+        const parts = [];
+        if (meals.length) parts.push(`${meals.length === 1 ? 'a meal' : `${meals.length} meals`} (${meals.map((m) => m.name).join(', ')})`);
+        if (other.length) parts.push(other.join(' and '));
+        showToast(`Claude added ${parts.join(' and ')}`);
       }
       if (r.done.length) {
         try {

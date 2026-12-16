@@ -2,67 +2,269 @@
 // shoulders: three sessions a week (A, B, C) on non-consecutive days, with
 // double progression on every lift.
 
+// Each exercise lists `alts`: swap options for different equipment or
+// comfort. An alt inherits sets / reps / rest / focus from its main exercise
+// unless it sets its own. `increment` is the kg to add when progressing;
+// no increment means body weight (progress with reps, tempo or a band).
 export const PLAN = {
   name: 'Full body, 3 days a week, glute and shoulder focus',
+  // The week, built around tennis lessons on Monday and Saturday.
+  // Day keys: 0 = Sunday ... 6 = Saturday.
+  week: {
+    0: { session: 'A', note: 'Full body A. Shoulder work is light (lateral raises only) before Monday tennis.' },
+    1: { tennis: true, note: 'Tennis lesson, 1 hour.' },
+    2: { session: 'B', note: 'Full body B: the heaviest shoulder day, far from the next tennis lesson.' },
+    3: { rest: true, note: 'Rest: walk 7,000–10,000 steps.' },
+    4: { session: 'C', note: 'Full body C.' },
+    5: { rest: true, note: 'Rest before tennis: walk, stretch or easy zone 2 cardio.' },
+    6: { tennis: true, note: 'Tennis lesson, 1 hour.' },
+  },
   notes: [
-    'Train on 3 non-consecutive days, for example Mon / Wed / Fri.',
+    'Strength on Sunday, Tuesday and Thursday; tennis on Monday and Saturday counts as training too.',
+    'No heavy pressing the day before tennis, so your shoulders are fresh for serving.',
     'Every session trains the whole body, with extra sets for glutes and shoulders.',
+    'Swap any exercise for one of its options if the equipment is busy or it does not feel right.',
     'Warm up 5–8 minutes, then 1–2 lighter ramp-up sets before the first lift.',
     'Finish each set with 1–3 reps in reserve: hard, but with clean form.',
+    'Rest the time shown between sets. Tap the timer to count it down.',
     'Double progression: once every set reaches the top of the rep range, add weight next time.',
-    'On other days aim for 7,000–10,000 steps; 1–2 easy 20–30 minute cardio sessions are optional.',
+    'Finish with one interval option (optional), and aim for 7,000–10,000 steps on other days.',
   ],
   days: {
     A: {
       title: 'Full body A: squat and hip thrust',
-      minutes: 65,
       exercises: [
-        { id: 'squat', name: 'Back or goblet squat', sets: 3, repMin: 6, repMax: 10, rest: 120, increment: 2.5, focus: 'glutes' },
-        { id: 'hip_thrust', name: 'Barbell hip thrust', sets: 4, repMin: 8, repMax: 12, rest: 90, increment: 5, focus: 'glutes' },
-        { id: 'rdl', name: 'Romanian deadlift', sets: 3, repMin: 8, repMax: 12, rest: 120, increment: 2.5, focus: 'glutes' },
-        { id: 'db_bench', name: 'Dumbbell bench press', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1 },
-        { id: 'cable_row', name: 'Seated cable row', sets: 3, repMin: 10, repMax: 12, rest: 90, increment: 2.5 },
-        { id: 'lateral_raise', name: 'Dumbbell lateral raise', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders' },
-        { id: 'plank', name: 'Plank', sets: 2, repMin: 30, repMax: 45, rest: 60, unit: 'sec' },
+        { id: 'squat', name: 'Back squat', sets: 3, repMin: 6, repMax: 10, rest: 120, increment: 2.5, focus: 'glutes',
+          alts: [
+            { id: 'goblet_squat', name: 'Goblet squat (dumbbell)', repMin: 8, repMax: 12, rest: 90, increment: 1 },
+            { id: 'smith_squat', name: 'Smith machine squat', increment: 2.5 },
+            { id: 'hack_squat', name: 'Hack squat machine', repMin: 8, repMax: 12, increment: 5 },
+          ] },
+        { id: 'hip_thrust', name: 'Barbell hip thrust', sets: 4, repMin: 8, repMax: 12, rest: 90, increment: 5, focus: 'glutes',
+          alts: [
+            { id: 'hip_thrust_machine', name: 'Hip thrust machine', increment: 5 },
+            { id: 'sl_hip_thrust', name: 'Single-leg hip thrust (per leg)', repMin: 10, repMax: 15, increment: 1 },
+            { id: 'band_glute_bridge', name: 'Banded glute bridge (body weight)', repMin: 15, repMax: 25, rest: 60 },
+          ] },
+        { id: 'rdl', name: 'Romanian deadlift (barbell)', sets: 3, repMin: 8, repMax: 12, rest: 120, increment: 2.5, focus: 'glutes',
+          alts: [
+            { id: 'db_rdl', name: 'Dumbbell Romanian deadlift', increment: 1 },
+            { id: 'sl_rdl', name: 'Single-leg Romanian deadlift (per leg)', repMin: 8, repMax: 10, rest: 90, increment: 1 },
+            { id: 'pull_through', name: 'Cable pull-through', repMin: 12, repMax: 15, rest: 90, increment: 2.5 },
+          ] },
+        { id: 'db_bench', name: 'Dumbbell bench press', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1,
+          alts: [
+            { id: 'machine_chest', name: 'Machine chest press', increment: 2.5 },
+            { id: 'bench_press', name: 'Barbell bench press', repMin: 6, repMax: 10, rest: 120, increment: 2.5 },
+            { id: 'push_up', name: 'Push-up (knees or full)', repMin: 6, repMax: 15, rest: 60 },
+          ] },
+        { id: 'cable_row', name: 'Seated cable row', sets: 3, repMin: 10, repMax: 12, rest: 90, increment: 2.5,
+          alts: [
+            { id: 'db_row', name: 'One-arm dumbbell row (per arm)', increment: 1 },
+            { id: 'machine_row', name: 'Machine row', increment: 2.5 },
+            { id: 'inverted_row', name: 'Inverted or TRX row (body weight)', repMin: 8, repMax: 15 },
+          ] },
+        { id: 'lateral_raise', name: 'Dumbbell lateral raise', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders',
+          alts: [
+            { id: 'cable_lateral', name: 'Cable lateral raise (per arm)', increment: 1 },
+            { id: 'machine_lateral', name: 'Machine lateral raise', increment: 2.5 },
+            { id: 'lean_lateral', name: 'Lean-away lateral raise (per arm)', increment: 1 },
+          ] },
+        { id: 'plank', name: 'Plank', sets: 2, repMin: 30, repMax: 45, rest: 60, unit: 'sec',
+          alts: [
+            { id: 'side_plank', name: 'Side plank (per side)', repMin: 20, repMax: 40 },
+            { id: 'ab_rollout', name: 'Ab wheel rollout', repMin: 6, repMax: 10, unit: 'reps' },
+          ] },
       ],
     },
     B: {
       title: 'Full body B: hinge and overhead press',
-      minutes: 65,
       exercises: [
-        { id: 'deadlift', name: 'Trap-bar or conventional deadlift', sets: 3, repMin: 5, repMax: 8, rest: 150, increment: 5, focus: 'glutes' },
-        { id: 'db_ohp', name: 'Seated dumbbell shoulder press', sets: 4, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'shoulders' },
-        { id: 'split_squat', name: 'Bulgarian split squat, slight forward lean (per leg)', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'glutes' },
-        { id: 'lat_pulldown', name: 'Lat pulldown', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 2.5 },
-        { id: 'cable_kickback', name: 'Cable glute kickback (per leg)', sets: 3, repMin: 12, repMax: 15, rest: 60, increment: 1, focus: 'glutes' },
-        { id: 'rear_delt_fly', name: 'Rear delt fly (cable or dumbbell)', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders' },
-        { id: 'pallof', name: 'Pallof press (per side)', sets: 2, repMin: 10, repMax: 12, rest: 60, increment: 1 },
+        { id: 'deadlift', name: 'Trap-bar or conventional deadlift', sets: 3, repMin: 5, repMax: 8, rest: 150, increment: 5, focus: 'glutes',
+          alts: [
+            { id: 'sumo_deadlift', name: 'Sumo deadlift', increment: 5 },
+            { id: 'kb_deadlift', name: 'Kettlebell deadlift', repMin: 8, repMax: 12, rest: 90, increment: 2 },
+            { id: 'rack_pull', name: 'Rack pull (from knee height)', increment: 5 },
+          ] },
+        { id: 'db_ohp', name: 'Seated dumbbell shoulder press', sets: 4, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'shoulders',
+          alts: [
+            { id: 'machine_ohp', name: 'Machine shoulder press', increment: 2.5 },
+            { id: 'barbell_ohp', name: 'Standing barbell overhead press', repMin: 6, repMax: 10, rest: 120, increment: 2.5 },
+            { id: 'landmine_press', name: 'Half-kneeling landmine press (per arm)', increment: 2.5 },
+          ] },
+        { id: 'split_squat', name: 'Bulgarian split squat, slight forward lean (per leg)', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'glutes',
+          alts: [
+            { id: 'reverse_lunge', name: 'Dumbbell reverse lunge (per leg)', increment: 1 },
+            { id: 'step_up', name: 'Dumbbell step-up, high box (per leg)', increment: 1 },
+            { id: 'smith_split', name: 'Smith machine split squat (per leg)', increment: 2.5 },
+          ] },
+        { id: 'lat_pulldown', name: 'Lat pulldown', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 2.5,
+          alts: [
+            { id: 'assisted_pullup', name: 'Assisted pull-up (less assistance to progress)', repMin: 5, repMax: 10 },
+            { id: 'sa_pulldown', name: 'Single-arm cable pulldown (per arm)', increment: 1 },
+            { id: 'band_pulldown', name: 'Band pulldown (body weight)', repMin: 12, repMax: 20, rest: 60 },
+          ] },
+        { id: 'cable_kickback', name: 'Cable glute kickback (per leg)', sets: 3, repMin: 12, repMax: 15, rest: 60, increment: 1, focus: 'glutes',
+          alts: [
+            { id: 'kickback_machine', name: 'Glute kickback machine (per leg)', increment: 2.5 },
+            { id: 'back_extension', name: '45° back extension, glute-biased', repMin: 12, repMax: 20, increment: 2.5 },
+            { id: 'donkey_kick', name: 'Banded donkey kick (per leg, body weight)', repMin: 15, repMax: 25 },
+          ] },
+        { id: 'rear_delt_fly', name: 'Rear delt fly (cable or dumbbell)', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders',
+          alts: [
+            { id: 'face_pull', name: 'Cable face pull', increment: 2.5 },
+            { id: 'reverse_pec_deck', name: 'Reverse pec deck', increment: 2.5 },
+            { id: 'band_pull_apart', name: 'Band pull-apart (body weight)', repMin: 15, repMax: 25 },
+          ] },
+        { id: 'pallof', name: 'Pallof press (per side)', sets: 2, repMin: 10, repMax: 12, rest: 60, increment: 1,
+          alts: [
+            { id: 'bird_dog', name: 'Bird dog (per side)', repMin: 8, repMax: 12 },
+            { id: 'suitcase_carry', name: 'Suitcase carry (per side, seconds)', repMin: 30, repMax: 45, unit: 'sec', increment: 2 },
+          ] },
       ],
     },
     C: {
       title: 'Full body C: heavy glutes and shoulder volume',
-      minutes: 65,
       exercises: [
-        { id: 'hip_thrust_heavy', name: 'Hip thrust (heavy)', sets: 4, repMin: 6, repMax: 10, rest: 120, increment: 5, focus: 'glutes' },
-        { id: 'leg_press', name: 'Leg press, feet high and wide', sets: 3, repMin: 10, repMax: 15, rest: 90, increment: 5, focus: 'glutes' },
-        { id: 'arnold_press', name: 'Arnold press or landmine press', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'shoulders' },
-        { id: 'cs_row', name: 'Chest-supported dumbbell row', sets: 3, repMin: 10, repMax: 12, rest: 90, increment: 1 },
-        { id: 'cable_abduction', name: 'Cable or machine hip abduction', sets: 3, repMin: 15, repMax: 20, rest: 60, increment: 2.5, focus: 'glutes' },
-        { id: 'cable_lateral', name: 'Cable lateral raise (per arm)', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders' },
-        { id: 'dead_bug', name: 'Dead bug (per side)', sets: 2, repMin: 8, repMax: 10, rest: 60, unit: 'reps' },
+        { id: 'hip_thrust_heavy', name: 'Hip thrust (heavy)', sets: 4, repMin: 6, repMax: 10, rest: 120, increment: 5, focus: 'glutes',
+          alts: [
+            { id: 'hip_thrust_machine_heavy', name: 'Hip thrust machine (heavy)', increment: 5 },
+            { id: 'smith_hip_thrust', name: 'Smith machine hip thrust', increment: 5 },
+            { id: 'bb_glute_bridge', name: 'Barbell glute bridge (floor)', repMin: 8, repMax: 12, increment: 5 },
+          ] },
+        { id: 'leg_press', name: 'Leg press, feet high and wide', sets: 3, repMin: 10, repMax: 15, rest: 90, increment: 5, focus: 'glutes',
+          alts: [
+            { id: 'sumo_goblet', name: 'Sumo goblet squat', increment: 1 },
+            { id: 'hack_squat_c', name: 'Hack squat machine', increment: 5 },
+            { id: 'curtsy_lunge', name: 'Curtsy lunge (per leg)', repMin: 10, repMax: 12, increment: 1 },
+          ] },
+        { id: 'arnold_press', name: 'Arnold press', sets: 3, repMin: 8, repMax: 12, rest: 90, increment: 1, focus: 'shoulders',
+          alts: [
+            { id: 'landmine_press_c', name: 'Landmine press (per arm)', increment: 2.5 },
+            { id: 'machine_ohp_c', name: 'Machine shoulder press', increment: 2.5 },
+            { id: 'pike_push_up', name: 'Pike push-up (body weight)', repMin: 5, repMax: 12 },
+          ] },
+        { id: 'cs_row', name: 'Chest-supported dumbbell row', sets: 3, repMin: 10, repMax: 12, rest: 90, increment: 1,
+          alts: [
+            { id: 't_bar_row', name: 'T-bar row', repMin: 8, repMax: 12, increment: 2.5 },
+            { id: 'wide_cable_row', name: 'Wide-grip cable row', increment: 2.5 },
+            { id: 'machine_row_c', name: 'Machine row', increment: 2.5 },
+          ] },
+        { id: 'cable_abduction', name: 'Cable or machine hip abduction', sets: 3, repMin: 15, repMax: 20, rest: 60, increment: 2.5, focus: 'glutes',
+          alts: [
+            { id: 'band_abduction', name: 'Seated banded abduction (body weight)', repMin: 20, repMax: 30 },
+            { id: 'side_lying_abduction', name: 'Side-lying hip abduction (per leg)', repMin: 15, repMax: 20 },
+            { id: 'band_walk', name: 'Lateral band walk (steps per side)', repMin: 15, repMax: 20 },
+          ] },
+        { id: 'cable_lateral_c', name: 'Cable lateral raise (per arm)', sets: 3, repMin: 12, repMax: 20, rest: 60, increment: 1, focus: 'shoulders',
+          alts: [
+            { id: 'lateral_raise', name: 'Dumbbell lateral raise', increment: 1 },
+            { id: 'y_raise', name: 'Incline Y-raise', repMin: 10, repMax: 15, increment: 1 },
+            { id: 'partial_lateral', name: 'Lateral raise partials (burnout)', repMin: 15, repMax: 25, increment: 1 },
+          ] },
+        { id: 'dead_bug', name: 'Dead bug (per side)', sets: 2, repMin: 8, repMax: 10, rest: 60, unit: 'reps',
+          alts: [
+            { id: 'hanging_knee_raise', name: 'Hanging knee raise', repMin: 8, repMax: 15 },
+            { id: 'plank_c', name: 'Plank', repMin: 30, repMax: 45, unit: 'sec' },
+          ] },
       ],
     },
   },
+  // Optional conditioning to finish a session. Work and rest in seconds.
+  finishers: [
+    { id: 'bike_sprints', name: 'Bike sprints', work: 20, rest: 40, rounds: 8, met: 10, restMet: 3,
+      note: '20 s hard, 40 s easy pedalling, 8 rounds (8 min).' },
+    { id: 'incline_walk', name: 'Incline treadmill intervals', work: 60, rest: 60, rounds: 6, met: 6.5, restMet: 3.5,
+      note: '1 min fast incline walk, 1 min easy, 6 rounds (12 min). Joint friendly.' },
+    { id: 'rower', name: 'Rower intervals', work: 30, rest: 60, rounds: 6, met: 9, restMet: 3,
+      note: '30 s strong, 60 s easy rowing, 6 rounds (9 min).' },
+    { id: 'kb_swing', name: 'Kettlebell swings (glutes)', work: 30, rest: 30, rounds: 10, met: 9.8, restMet: 2.5,
+      note: '30 s of swings, 30 s rest, 10 rounds (10 min). Hips drive the bell.' },
+    { id: 'zone2', name: 'Easy steady cardio (zone 2)', work: 900, rest: 0, rounds: 1, met: 5, restMet: 0,
+      note: '15 min at a pace where you can still talk.' },
+  ],
 };
 
 export const DAY_ORDER = ['A', 'B', 'C'];
 
+/** All the ways to do one exercise slot: the main exercise first, then
+ * each alt with the main exercise's settings filled in. */
+export function exerciseOptions(ex) {
+  const { alts = [], ...main } = ex;
+  return [main, ...alts.map((a) => ({ ...main, increment: undefined, unit: main.unit, ...a }))];
+}
+
+/** The option picked for a slot (by option id), or the main exercise. */
+export function chooseOption(ex, choiceId) {
+  const opts = exerciseOptions(ex);
+  return opts.find((o) => o.id === choiceId) ?? opts[0];
+}
+
+/** Find an exercise (main or option) by id. */
 export function findExercise(id, plan = PLAN) {
   for (const day of Object.values(plan.days)) {
-    const ex = day.exercises.find((e) => e.id === id);
-    if (ex) return ex;
+    for (const ex of day.exercises) {
+      const opt = exerciseOptions(ex).find((o) => o.id === id);
+      if (opt) return opt;
+    }
   }
   return null;
+}
+
+/** The planned session for a weekday (0 = Sunday), or null. */
+export function scheduledSession(weekday, plan = PLAN) {
+  return plan.week?.[weekday]?.session ?? null;
+}
+
+export function findFinisher(id, plan = PLAN) {
+  return plan.finishers.find((f) => f.id === id) ?? null;
+}
+
+// ---- time and calories ------------------------------------------------------
+
+/** Seconds of work in one set: timed holds use their seconds, reps ~3 s each. */
+export function setWorkSeconds(ex, reps) {
+  const r = Number(reps) || ex.repMin;
+  return ex.unit === 'sec' ? r : r * 3;
+}
+
+/** MET for a full-body strength session including rest periods. */
+export const STRENGTH_SESSION_MET = 5.0;
+export const WARMUP_MINUTES = 8;
+
+/**
+ * Estimated minutes for a session. `done` maps option id -> array of sets
+ * ({reps}); when nothing is logged yet the planned sets are used.
+ * Rest is counted after every set but the last of each exercise.
+ */
+export function estimateSessionMinutes(exercises, done = null) {
+  let secs = WARMUP_MINUTES * 60;
+  for (const ex of exercises) {
+    const sets = done ? done[ex.id] ?? [] : Array.from({ length: ex.sets }, () => ({ reps: ex.repMax }));
+    if (!sets.length) continue;
+    for (const s of sets) secs += setWorkSeconds(ex, s.reps);
+    secs += (sets.length - 1) * ex.rest + 30; // + ~30 s to change over
+  }
+  return Math.round(secs / 60);
+}
+
+/** kcal above resting for an activity: (MET - 1) x kg x hours. */
+export function activeKcal(met, weightKg, minutes) {
+  return Math.round(Math.max(0, met - 1) * weightKg * (minutes / 60));
+}
+
+export function strengthKcal(minutes, weightKg) {
+  return activeKcal(STRENGTH_SESSION_MET, weightKg, minutes);
+}
+
+export function finisherMinutes(f) {
+  return Math.round(((f.work + f.rest) * f.rounds - f.rest) / 60) || Math.round(f.work / 60);
+}
+
+export function finisherKcal(f, weightKg) {
+  const workMin = (f.work * f.rounds) / 60;
+  const restMin = (f.rest * Math.max(0, f.rounds - 1)) / 60;
+  return activeKcal(f.met, weightKg, workMin) + activeKcal(f.restMet || 1, weightKg, restMin);
 }
 
 /** The session to do next: the one after the most recently logged session. */
@@ -142,6 +344,7 @@ export function sessionVolume(session) {
 
 /** Working sets per week for each focus area (glutes, shoulders). */
 export function weeklySetsByFocus(plan = PLAN) {
+  // Counts the main exercises; options share the same sets and focus.
   const out = {};
   for (const day of Object.values(plan.days)) {
     for (const ex of day.exercises) {

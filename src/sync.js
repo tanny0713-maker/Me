@@ -55,42 +55,69 @@ export function createSaver(write, onStatus = () => {}) {
   };
 }
 
+const PROFILE_KEYS = ['sex', 'age', 'heightCm', 'weightKg', 'bodyFatPct', 'measuredBmr', 'surplusKcal', 'proteinPerKg', 'fatPerKg'];
+const SCAN_KEYS = ['weightKg', 'smmKg', 'fatMassKg', 'bodyFatPct', 'bmr', 'visceralFat', 'score'];
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
 /**
- * Merge meals that Claude dropped into the inbox (for example, estimated
- * from a meal photo) into the log. Each inbox entry looks like
- * { id, date: 'YYYY-MM-DD', name, kcal, protein, carbs, fat }.
- * Entries already merged (same inboxId) or malformed are skipped.
- * Returns { state, added: [entries merged], done: [ids safe to delete] }.
+ * Merge entries Claude dropped into the inbox. Each entry has an `id` and a
+ * `type` (default 'meal'):
+ * - meal:    { date, name, kcal, protein, carbs, fat } (macros in grams)
+ * - scan:    { date, weightKg, smmKg, fatMassKg, bodyFatPct, bmr, visceralFat, score }
+ * - profile: any of { age, heightCm, weightKg, bodyFatPct, measuredBmr, ... }
+ * Meals are merged once (by inboxId); scans replace a scan on the same date;
+ * profile fields overwrite. Malformed entries are ignored and left alone.
+ * Returns { state, added: [merged entries], done: [ids safe to delete] }.
  */
 export function applyInbox(state, entries) {
   const seen = new Set();
   for (const day of Object.values(state.days ?? {})) {
     for (const m of day.meals ?? []) if (m.inboxId) seen.add(m.inboxId);
   }
-  const days = { ...state.days };
+  let next = state;
   const added = [];
   const done = [];
-  const n = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? 0 : Number(v));
   for (const e of entries) {
     if (!e || typeof e.id !== 'string') continue;
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? '') && typeof e.name === 'string' && e.name.trim();
-    if (!valid) continue;
-    done.push(e.id);
-    if (seen.has(e.id)) continue;
-    seen.add(e.id);
-    const day = days[e.date] ?? { meals: [], workouts: [], steps: 0 };
-    const meal = {
-      name: e.name.trim().slice(0, 120),
-      kcal: e.kcal == null || e.kcal === '' ? null : n(e.kcal),
-      protein: n(e.protein),
-      carbs: n(e.carbs),
-      fat: n(e.fat),
-      inboxId: e.id,
-    };
-    days[e.date] = { ...day, meals: [...day.meals, meal] };
-    added.push({ ...e, ...meal });
+    const type = e.type ?? 'meal';
+
+    if (type === 'meal') {
+      if (!isDate(e.date) || typeof e.name !== 'string' || !e.name.trim()) continue;
+      done.push(e.id);
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      const day = next.days[e.date] ?? { meals: [], workouts: [], steps: 0 };
+      const meal = {
+        name: e.name.trim().slice(0, 120),
+        kcal: num(e.kcal),
+        protein: num(e.protein) ?? 0,
+        carbs: num(e.carbs) ?? 0,
+        fat: num(e.fat) ?? 0,
+        inboxId: e.id,
+      };
+      next = { ...next, days: { ...next.days, [e.date]: { ...day, meals: [...day.meals, meal] } } };
+      added.push({ type, ...e, ...meal });
+    } else if (type === 'scan') {
+      if (!isDate(e.date) || !(num(e.weightKg) > 0)) continue;
+      const scan = { date: e.date };
+      for (const k of SCAN_KEYS) if (num(e[k]) !== null) scan[k] = num(e[k]);
+      next = { ...next, scans: [...(next.scans ?? []).filter((x) => x.date !== e.date), scan].sort((x, y) => x.date.localeCompare(y.date)) };
+      done.push(e.id);
+      added.push({ type, id: e.id, name: `InBody scan ${e.date}` });
+    } else if (type === 'profile') {
+      const patch = {};
+      for (const k of PROFILE_KEYS) {
+        if (!(k in e)) continue;
+        patch[k] = k === 'sex' ? (e.sex === 'male' ? 'male' : 'female') : num(e[k]);
+      }
+      if (!Object.keys(patch).length) continue;
+      next = { ...next, profile: { ...next.profile, ...patch } };
+      done.push(e.id);
+      added.push({ type, id: e.id, name: 'profile update' });
+    }
   }
-  return { state: added.length ? { ...state, days } : state, added, done };
+  return { state: added.length ? next : state, added, done };
 }
 
 function withTimeout(promise, ms) {

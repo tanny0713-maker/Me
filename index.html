@@ -67,13 +67,15 @@
 
     <section class="card" data-view="log" aria-labelledby="move-h">
       <h2 id="move-h">Movement</h2>
+      <div id="recurring" class="recurring"></div>
       <ul id="workout-list" class="entries"></ul>
       <form id="workout-form" class="row-form">
         <select name="activity" id="activity"></select>
         <input name="minutes" type="number" min="1" step="1" placeholder="min" required>
-        <input name="kcal" type="number" min="0" step="1" placeholder="kcal (watch)">
+        <input name="kcal" type="number" min="0" step="1" placeholder="watch kcal (optional)">
         <button type="submit">Add</button>
       </form>
+      <p id="workout-estimate" class="muted small"></p>
       <label class="inline">Steps today
         <input id="steps" type="number" min="0" step="1" placeholder="0">
       </label>
@@ -144,7 +146,12 @@
     <section class="card" data-view="plan" aria-labelledby="plan-h">
       <h2 id="plan-h">Full-body plan</h2>
       <p class="muted small" id="plan-name"></p>
-      <ul id="plan-notes" class="notes"></ul>
+      <ol id="week-plan" class="week-plan" aria-label="This week"></ol>
+      <p id="week-note" class="small"></p>
+      <details>
+        <summary class="small">How the plan works</summary>
+        <ul id="plan-notes" class="notes"></ul>
+      </details>
       <p id="plan-focus" class="small"></p>
     </section>
 
@@ -154,7 +161,17 @@
         <div class="seg" id="day-picker" role="group" aria-label="Session"></div>
       </div>
       <p id="session-title" class="muted"></p>
+      <p id="session-estimate" class="estimate"></p>
       <div id="exercises"></div>
+      <div class="finisher">
+        <h3>Interval finisher</h3>
+        <label class="swap-label small muted">Option <select id="finisher" class="swap"></select></label>
+        <p id="finisher-note" class="small"></p>
+        <div class="buttons">
+          <button type="button" id="start-intervals" class="timer-btn">⏱ Start interval timer</button>
+          <label id="finisher-done-row" class="inline small"><input type="checkbox" id="finisher-done"> I did the finisher</label>
+        </div>
+      </div>
       <div class="buttons">
         <button type="button" id="finish-session">Save session and add to daily log</button>
         <button type="button" id="clear-session" class="secondary">Clear this date's session</button>
@@ -174,6 +191,11 @@
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
+  <div id="timer" class="timer" role="timer" aria-live="polite" hidden>
+    <div><div id="timer-label" class="small"></div><div id="timer-phase"></div></div>
+    <div id="timer-clock">0:00</div>
+    <button type="button" id="timer-stop" class="secondary">Stop</button>
+  </div>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

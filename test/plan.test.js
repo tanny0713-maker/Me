@@ -76,3 +76,79 @@ test('sessionVolume', () => {
   assert.equal(sessionVolume({ sets: { a: [{ kg: 40, reps: 8 }, { kg: 40, reps: 7 }], b: [{ reps: 30 }] } }), 600);
   assert.equal(sessionVolume(undefined), 0);
 });
+
+import {
+  exerciseOptions,
+  chooseOption,
+  estimateSessionMinutes,
+  strengthKcal,
+  finisherKcal,
+  finisherMinutes,
+  findFinisher,
+} from '../src/plan.js';
+
+test('every exercise has at least two swap options with full prescriptions', () => {
+  for (const key of DAY_ORDER) {
+    for (const ex of PLAN.days[key].exercises) {
+      const opts = exerciseOptions(ex);
+      assert.ok(opts.length >= 3, `${ex.id} has options`);
+      for (const o of opts) {
+        assert.ok(o.sets > 0 && o.repMin > 0 && o.repMax >= o.repMin && o.rest > 0, o.id);
+        assert.equal(o.focus, ex.focus, `${o.id} keeps the focus`);
+        assert.equal(o.alts, undefined);
+      }
+    }
+  }
+});
+
+test('an option inherits sets and rest but not the barbell increment', () => {
+  const squat = PLAN.days.A.exercises[0];
+  const goblet = chooseOption(squat, 'goblet_squat');
+  assert.equal(goblet.sets, 3);
+  assert.equal(goblet.rest, 90);
+  assert.equal(goblet.increment, 1);
+  const bridge = chooseOption(PLAN.days.A.exercises[1], 'band_glute_bridge');
+  assert.equal(bridge.increment, undefined);
+  assert.equal(chooseOption(squat, 'nope').id, 'squat');
+  assert.equal(findExercise('goblet_squat').name, 'Goblet squat (dumbbell)');
+});
+
+test('session time and calories are estimated from sets, reps and rest', () => {
+  const ex = [{ id: 'x', sets: 3, repMin: 8, repMax: 10, rest: 90 }];
+  // warm-up 480 + 3 x 30 s work + 2 x 90 rest + 30 change = 780 s = 13 min
+  assert.equal(estimateSessionMinutes(ex), 13);
+  // only 2 sets logged: 480 + 2 x 24 + 90 + 30 = 648 s
+  assert.equal(estimateSessionMinutes(ex, { x: [{ reps: 8 }, { reps: 8 }] }), 11);
+  assert.equal(estimateSessionMinutes(ex, {}), 8);
+  // (5 - 1) x 55 kg x 1 h
+  assert.equal(strengthKcal(60, 55), 220);
+  const minutes = estimateSessionMinutes(PLAN.days.A.exercises);
+  assert.ok(minutes >= 45 && minutes <= 75, `${minutes}`);
+});
+
+test('interval finishers have time and calories', () => {
+  const bike = findFinisher('bike_sprints');
+  assert.equal(finisherMinutes(bike), 7); // 8 x 60 - 40 = 440 s
+  // work 160 s at MET 10, rest 280 s at MET 3
+  assert.equal(finisherKcal(bike, 55), 22 + 9);
+  assert.equal(finisherMinutes(findFinisher('zone2')), 15);
+  for (const f of PLAN.finishers) assert.ok(finisherKcal(f, 55) > 0, f.id);
+});
+
+import { scheduledSession } from '../src/plan.js';
+
+test('the week fits around tennis with no shoulder-heavy session the day before', () => {
+  assert.equal(PLAN.week[1].tennis, true);
+  assert.equal(PLAN.week[6].tennis, true);
+  const sessions = [0, 1, 2, 3, 4, 5, 6].map((d) => scheduledSession(d)).filter(Boolean);
+  assert.deepEqual(sessions.sort(), ['A', 'B', 'C']);
+  const shoulderSets = (k) =>
+    PLAN.days[k].exercises.filter((e) => e.focus === 'shoulders').reduce((s, e) => s + e.sets, 0);
+  for (const tennisDay of [1, 6]) {
+    const before = scheduledSession((tennisDay + 6) % 7);
+    if (before) assert.ok(shoulderSets(before) <= 3, `day before tennis has light shoulders (${before})`);
+  }
+  // no strength session on a tennis day
+  assert.equal(scheduledSession(1), null);
+  assert.equal(scheduledSession(6), null);
+});

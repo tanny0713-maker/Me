@@ -7,7 +7,7 @@ import { DEFAULT_PROFILE } from './calc.js';
 export const STORAGE_KEY = 'me-daily-log-v1';
 
 export function emptyState() {
-  return { version: 1, profile: { ...DEFAULT_PROFILE }, days: {}, scans: [], sessions: {} };
+  return { version: 1, profile: { ...DEFAULT_PROFILE }, days: {}, scans: [], sessions: {}, planChoices: {} };
 }
 
 export function emptyDay() {
@@ -39,7 +39,7 @@ export function normalizeState(data) {
   if (data.sessions && typeof data.sessions === 'object' && !Array.isArray(data.sessions)) {
     for (const [date, sess] of Object.entries(data.sessions)) {
       if (!isDate(date) || !sess || typeof sess.day !== 'string') continue;
-      sessions[date] = { day: sess.day, sets: sess.sets && typeof sess.sets === 'object' ? sess.sets : {} };
+      sessions[date] = { ...sess, sets: sess.sets && typeof sess.sets === 'object' ? sess.sets : {} };
     }
   }
   return {
@@ -48,6 +48,9 @@ export function normalizeState(data) {
     days,
     scans,
     sessions,
+    planChoices: Object.fromEntries(
+      Object.entries(data.planChoices ?? {}).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'),
+    ),
   };
 }
 

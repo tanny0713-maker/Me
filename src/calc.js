@@ -3,9 +3,13 @@
 
 /** Exercise intensities in METs (Compendium of Physical Activities, 2011). */
 export const ACTIVITIES = {
+  strength_session: { label: 'Strength session (full body)', met: 5.0 },
   strength_heavy: { label: 'Strength training (heavy)', met: 6.0 },
   strength_moderate: { label: 'Strength training (moderate)', met: 3.5 },
   hiit: { label: 'HIIT / circuit', met: 8.0 },
+  intervals: { label: 'Interval cardio', met: 7.0 },
+  // InBody lists tennis at 173 kcal per 30 min at 57.6 kg, which is MET 6.0.
+  tennis: { label: 'Tennis lesson', met: 6.0 },
   running: { label: 'Running (~9 km/h)', met: 8.8 },
   cycling: { label: 'Cycling (moderate)', met: 6.8 },
   walking_brisk: { label: 'Brisk walk', met: 4.3 },
@@ -34,6 +38,11 @@ export const DEFAULT_PROFILE = {
   surplusKcal: 200, // lean-gain surplus on top of daily burn
   proteinPerKg: 1.6, // 1.6 g/kg is enough for muscle gain; raise slowly if you can
   fatPerKg: 0.8, // minimum fat for hormones; the rest of the calories go to carbs
+  // Regular activities on fixed weekdays (0 = Sunday): offered as one tap.
+  recurring: [
+    { weekday: 1, activity: 'tennis', minutes: 60 },
+    { weekday: 6, activity: 'tennis', minutes: 60 },
+  ],
 };
 
 /**
@@ -120,6 +129,20 @@ export function macroTargets(profile, targetKcal) {
   const left = targetKcal - protein * KCAL_PER_GRAM.protein - fat * KCAL_PER_GRAM.fat;
   const carbs = Math.max(0, round(left / KCAL_PER_GRAM.carbs));
   return { protein, fat, carbs };
+}
+
+/** Weekday (0 = Sunday) of an ISO date, independent of time zone. */
+export function weekdayOf(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Recurring activities planned for a date that are not logged yet. */
+export function pendingRecurring(profile, day, iso) {
+  const wd = weekdayOf(iso);
+  return (profile.recurring ?? []).filter(
+    (r) => r.weekday === wd && !(day?.workouts ?? []).some((w) => w.activity === r.activity && w.recurring),
+  );
 }
 
 /**

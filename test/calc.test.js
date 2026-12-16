@@ -154,3 +154,22 @@ test('quick-add foods have calories that roughly match their macros', () => {
     assert.ok(Math.abs(fromMacros - f.kcal) / f.kcal < 0.2, f.name);
   }
 });
+
+import { weekdayOf, pendingRecurring, ACTIVITIES as ACTS } from '../src/calc.js';
+
+test('tennis matches the InBody figure (173 kcal per 30 min at 57.6 kg)', () => {
+  // gross kcal = MET x kg x hours
+  assert.equal(Math.round(ACTS.tennis.met * 57.6 * 0.5), 173);
+  // the app counts the part above resting: (6 - 1) x 55 x 1 h
+  assert.equal(workoutKcal({ activity: 'tennis', minutes: 60 }, 55), 275);
+});
+
+test('tennis is offered on Monday and Saturday until it is logged', () => {
+  assert.equal(weekdayOf('2026-12-14'), 1); // Monday
+  assert.equal(weekdayOf('2026-12-19'), 6); // Saturday
+  const p = DEFAULT_PROFILE;
+  assert.equal(pendingRecurring(p, undefined, '2026-12-14').length, 1);
+  assert.equal(pendingRecurring(p, undefined, '2026-12-15').length, 0);
+  const logged = { workouts: [{ activity: 'tennis', minutes: 60, recurring: true }] };
+  assert.equal(pendingRecurring(p, logged, '2026-12-19').length, 0);
+});

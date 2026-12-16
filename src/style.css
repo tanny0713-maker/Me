@@ -172,7 +172,34 @@ button.secondary { background: var(--card); color: var(--text); border-color: va
 #scan-table td:first-child { white-space: nowrap; }
 .set input[hidden] + input { grid-column: 2 / -1; }
 .toast {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  position: fixed; left: 50%; top: 16px; transform: translateX(-50%);
   max-width: min(92vw, 520px); padding: 12px 18px; border-radius: 16px;
   background: var(--text); color: #fff; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.18); z-index: 10;
 }
+.recurring { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.recurring-btn { background: var(--sun); color: var(--text); border-color: var(--sun); }
+.estimate { background: var(--mint); border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 0.92rem; }
+.presc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; font-weight: 700; }
+.timer-btn { background: var(--soft); color: var(--text); border-color: #ffc6d6; padding: 4px 12px; font-size: 0.85rem; }
+.swap-label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.swap { flex: 1; font-size: 0.85rem; padding: 6px 8px; }
+.finisher { border-top: 2px dashed var(--border); margin-top: 8px; padding-top: 10px; }
+.finisher h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 800; }
+.week-plan { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk { border-radius: 12px; padding: 6px 2px; text-align: center; font-size: 0.75rem; background: var(--bg); border: 2px solid transparent; }
+.wk span { display: block; }
+.wk-day { color: var(--muted); }
+.wk-what { font-weight: 800; }
+.wk.lift { background: var(--soft); }
+.wk.tennis { background: #fff1c9; }
+.wk.rest { background: var(--mint); }
+.wk.today { border-color: var(--accent); }
+.timer {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 11;
+  width: min(94vw, 520px); display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: 20px; background: var(--accent); color: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.2);
+}
+.timer > div:first-child { flex: 1; font-weight: 700; }
+.timer[data-type="rest"] { background: #2b9cc9; }
+#timer-clock { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timer button { background: #fff; color: var(--text); border-color: #fff; }

@@ -96,3 +96,21 @@ test('applyInbox adds meals to the right day once', () => {
   assert.deepEqual(again.done, ['m1', 'm2']);
   assert.equal(again.state, r.state);
 });
+
+test('applyInbox handles scans and profile updates', () => {
+  const start = { ...emptyState(), scans: [{ date: '2026-05-11', weightKg: 50 }] };
+  const r = applyInbox(start, [
+    { id: 's1', type: 'scan', date: '2026-05-11', weightKg: 57.6, smmKg: 24.2, fatMassKg: 13.5, bodyFatPct: 23.5, bmr: 1322, note: 'x' },
+    { id: 's2', type: 'scan', date: '2026-05-12' }, // no weight: ignored
+    { id: 'p1', type: 'profile', heightCm: 161, measuredBmr: 1322, hacked: true },
+    { id: 'p2', type: 'profile' }, // nothing to change: ignored
+  ]);
+  assert.deepEqual(r.done, ['s1', 'p1']);
+  assert.deepEqual(r.state.scans, [
+    { date: '2026-05-11', weightKg: 57.6, smmKg: 24.2, fatMassKg: 13.5, bodyFatPct: 23.5, bmr: 1322 },
+  ]);
+  assert.equal(r.state.profile.heightCm, 161);
+  assert.equal(r.state.profile.measuredBmr, 1322);
+  assert.equal(r.state.profile.hacked, undefined);
+  assert.equal(r.state.profile.age, 38);
+});
