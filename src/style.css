@@ -19,7 +19,7 @@
 
 body {
   margin: 0;
-  font: 16px/1.5 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 16px/1.5 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
 }
@@ -219,7 +219,7 @@ button.secondary { background: var(--card); color: var(--text); border-color: va
 #session-title { font-weight: 800; color: var(--text); font-size: 1.05rem; scroll-margin-top: 12px; }
 
 /* ---- design pass: phone-first layout ------------------------------------ */
-:root { --head: 'Fredoka', 'DM Sans', system-ui, sans-serif; --pink2: #ff9ab6; --sky: #2b9cc9; }
+:root { --head: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif; --pink2: #ff9ab6; --sky: #2b9cc9; }
 h1, h2, h3, .brand, .hero-stats span:not(.label), #ring-num, .stat-value, .routine strong, #timer-clock, #date-label {
   font-family: var(--head); letter-spacing: 0;
 }
@@ -340,7 +340,7 @@ details > summary::-webkit-details-marker { display: none; }
 .stat { background: var(--bg); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .stat-label { font-size: 0.8rem; color: var(--muted); font-weight: 700; }
 .stat-value { font-size: 1.7rem; font-weight: 600; line-height: 1.1; }
-.stat-value small { font-size: 0.85rem; color: var(--muted); font-family: 'DM Sans', sans-serif; }
+.stat-value small { font-size: 0.85rem; color: var(--muted); font-family: 'Plus Jakarta Sans', sans-serif; }
 .stat-delta { font-size: 0.78rem; font-weight: 700; }
 
 /* keep floating things above the tab bar */
@@ -351,5 +351,7 @@ details > summary::-webkit-details-marker { display: none; }
 .entries li > .muted { grid-column: 1; grid-row: 2; }
 .entries li > .remove { grid-column: 2; grid-row: 1 / span 2; }
 section > details > summary h2 { display: inline; }
-section > details:not(.adder):not(.more) > summary::after { content: 'Edit ›'; float: right; color: var(--accent); font-weight: 700; font-size: 0.9rem; margin-top: 4px; }
-section > details[open]:not(.adder):not(.more) > summary::after { content: 'Close'; }
+section > details:not(.adder):not(.more):not(.topups) > summary::after { content: 'Edit ›'; float: right; color: var(--accent); font-weight: 700; font-size: 0.9rem; margin-top: 4px; }
+section > details[open]:not(.adder):not(.more):not(.topups) > summary::after { content: 'Close'; }
+h1, h2, h3, .brand { letter-spacing: -0.01em; }
+#ring-num, .stat-value, .hero-stats span:not(.label) { font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
