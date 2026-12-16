@@ -364,3 +364,9 @@ h1, h2, h3, .brand { letter-spacing: -0.01em; }
 .brand { color: var(--text); }
 .wordmark { font-family: var(--head); font-weight: 700; font-size: 1.75rem; letter-spacing: -0.04em; line-height: 1; }
 .wordmark .dot { color: var(--accent); }
+.monogram {
+  width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--head); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.02em;
+  box-shadow: 0 3px 10px rgba(242, 106, 12, 0.25);
+}
