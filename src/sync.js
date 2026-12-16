@@ -55,6 +55,44 @@ export function createSaver(write, onStatus = () => {}) {
   };
 }
 
+/**
+ * Merge meals that Claude dropped into the inbox (for example, estimated
+ * from a meal photo) into the log. Each inbox entry looks like
+ * { id, date: 'YYYY-MM-DD', name, kcal, protein, carbs, fat }.
+ * Entries already merged (same inboxId) or malformed are skipped.
+ * Returns { state, added: [entries merged], done: [ids safe to delete] }.
+ */
+export function applyInbox(state, entries) {
+  const seen = new Set();
+  for (const day of Object.values(state.days ?? {})) {
+    for (const m of day.meals ?? []) if (m.inboxId) seen.add(m.inboxId);
+  }
+  const days = { ...state.days };
+  const added = [];
+  const done = [];
+  const n = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? 0 : Number(v));
+  for (const e of entries) {
+    if (!e || typeof e.id !== 'string') continue;
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? '') && typeof e.name === 'string' && e.name.trim();
+    if (!valid) continue;
+    done.push(e.id);
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
+    const day = days[e.date] ?? { meals: [], workouts: [], steps: 0 };
+    const meal = {
+      name: e.name.trim().slice(0, 120),
+      kcal: e.kcal == null || e.kcal === '' ? null : n(e.kcal),
+      protein: n(e.protein),
+      carbs: n(e.carbs),
+      fat: n(e.fat),
+      inboxId: e.id,
+    };
+    days[e.date] = { ...day, meals: [...day.meals, meal] };
+    added.push({ ...e, ...meal });
+  }
+  return { state: added.length ? { ...state, days } : state, added, done };
+}
+
 function withTimeout(promise, ms) {
   return Promise.race([
     promise,
@@ -75,7 +113,20 @@ export async function connectCloud(timeoutMs = 10000) {
     const id = await user.id();
     if (!id) return null;
     const ref = db.doc(`data/users/${id}/me-log`);
+    const inbox = ref.collection('inbox');
     return {
+      /** Calls onEntries([{id, ...fields}]) whenever the inbox has entries. */
+      watchInbox(onEntries) {
+        return inbox.onSnapshot(
+          (snap) => {
+            if (!snap.empty) onEntries(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
+          },
+          () => {},
+        );
+      },
+      async clearInbox(ids) {
+        for (const docId of ids) await inbox.doc(docId).delete();
+      },
       async load() {
         const snap = await withTimeout(ref.get(), timeoutMs);
         if (snap.metadata?.fromCache && !snap.exists) throw new Error('offline');

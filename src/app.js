@@ -3,7 +3,7 @@ import { loadState, saveState, getDay, updateDay, normalizeState } from './store
 import { SCAN_FIELDS, normalizeScan, sortScans, assessProgress, profileFromScan } from './inbody.js';
 import { PLAN, DAY_ORDER, nextPlanDay, lastSetsFor, suggestNext, sessionVolume, weeklySetsByFocus } from './plan.js';
 import { lineChart } from './chart.js';
-import { connectCloud, reconcile, createSaver, artifactDownloads } from './sync.js';
+import { connectCloud, reconcile, createSaver, artifactDownloads, applyInbox } from './sync.js';
 
 const $ = (sel) => document.querySelector(sel);
 const fmt = (n) => Math.round(n).toLocaleString();
@@ -574,6 +574,14 @@ $('#today').addEventListener('click', () => {
   render();
 });
 
+function showToast(text) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => (t.hidden = true), 6000);
+}
+
 function setSyncStatus(text) {
   $('#sync-status').textContent = text;
 }
@@ -633,6 +641,24 @@ connectCloud().then(async (cloud) => {
     render();
     if (upload) cloudSaver.save(state);
     else setSyncStatus('Saved to your Claude account. It follows you to any device.');
+
+    // Meals Claude estimated from photos arrive in an inbox; merge them in.
+    cloud.watchInbox(async (entries) => {
+      const r = applyInbox(state, entries);
+      if (r.added.length) {
+        commit(r.state);
+        const names = r.added.map((m) => m.name).join(', ');
+        showToast(`Claude added ${r.added.length === 1 ? 'a meal' : `${r.added.length} meals`}: ${names}`);
+      }
+      if (r.done.length) {
+        try {
+          await cloudSaver.save(state);
+          await cloud.clearInbox(r.done);
+        } catch {
+          // Left in the inbox; merging again is harmless (deduplicated).
+        }
+      }
+    });
   } catch {
     setSyncStatus('Could not reach your Claude account. Entries are kept in this browser for now.');
   }

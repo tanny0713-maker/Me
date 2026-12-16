@@ -171,3 +171,8 @@ button.secondary { background: var(--card); color: var(--text); border-color: va
 .buttons { flex-wrap: wrap; margin-top: 10px; }
 #scan-table td:first-child { white-space: nowrap; }
 .set input[hidden] + input { grid-column: 2 / -1; }
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  max-width: min(92vw, 520px); padding: 12px 18px; border-radius: 16px;
+  background: var(--text); color: #fff; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.18); z-index: 10;
+}

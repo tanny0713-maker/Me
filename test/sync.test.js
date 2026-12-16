@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasData, reconcile, createSaver, connectCloud } from '../src/sync.js';
+import { hasData, reconcile, createSaver, connectCloud, applyInbox } from '../src/sync.js';
 import { emptyState } from '../src/store.js';
 
 test('hasData', () => {
@@ -60,6 +60,7 @@ test('connectCloud loads and saves through a db document', async () => {
               set: async (v) => {
                 store[path] = v;
               },
+              collection: () => ({ onSnapshot: () => () => {}, doc: () => ({ delete: async () => {} }) }),
             }),
           }
         : { id: async () => 'u1' },
@@ -73,4 +74,25 @@ test('connectCloud loads and saves through a db document', async () => {
   } finally {
     delete globalThis.claude;
   }
+});
+
+test('applyInbox adds meals to the right day once', () => {
+  const start = { ...emptyState(), days: { '2026-12-16': { meals: [{ name: 'Toast', kcal: 200 }], workouts: [], steps: 0 } } };
+  const entries = [
+    { id: 'm1', date: '2026-12-16', name: 'Chicken rice', kcal: 650, protein: 35, carbs: 85, fat: 18 },
+    { id: 'm2', date: '2026-12-17', name: 'Latte', protein: 8, carbs: 12, fat: 7 },
+    { id: 'bad', date: 'today', name: 'x' },
+  ];
+  const r = applyInbox(start, entries);
+  assert.deepEqual(r.done, ['m1', 'm2']);
+  assert.equal(r.added.length, 2);
+  assert.equal(r.state.days['2026-12-16'].meals.length, 2);
+  assert.equal(r.state.days['2026-12-16'].meals[1].inboxId, 'm1');
+  assert.equal(r.state.days['2026-12-17'].meals[0].kcal, null); // worked out from macros
+  assert.equal(start.days['2026-12-16'].meals.length, 1); // not mutated
+
+  const again = applyInbox(r.state, entries);
+  assert.equal(again.added.length, 0);
+  assert.deepEqual(again.done, ['m1', 'm2']);
+  assert.equal(again.state, r.state);
 });
