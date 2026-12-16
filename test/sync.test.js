@@ -153,7 +153,7 @@ test('a session with real minutes replaces the estimate and a hand-typed duplica
     ] } },
   };
   const r = applyInbox(start, [{
-    id: 'w2', type: 'session', date: '2026-12-16', title: 'Glute day', minutes: 60, replaceManual: true,
+    id: 'w2', type: 'workout', date: '2026-12-16', title: 'Glute day', minutes: 60, replaceManual: true,
     exercises: [{ id: 'hip_thrust', name: 'Hip thrust', sets: [{ kg: 40, reps: 8 }] }],
   }]);
   const w = r.state.days['2026-12-16'].workouts;

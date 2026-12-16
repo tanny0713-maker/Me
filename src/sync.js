@@ -74,6 +74,7 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
  *            `minutes` is the real duration if known, otherwise it is
  *            estimated from the sets. `replaceManual` removes workouts typed
  *            in by hand that day (not tennis), when they were the same one.
+ * - workout: same as session (newer name, so older open pages skip it)
  * - note:    { date, text } a note for the day
  * Meals are merged once (by inboxId); scans replace a scan on the same date;
  * profile fields overwrite. Malformed entries are ignored and left alone.
@@ -114,7 +115,7 @@ export function applyInbox(state, entries) {
       next = { ...next, scans: [...(next.scans ?? []).filter((x) => x.date !== e.date), scan].sort((x, y) => x.date.localeCompare(y.date)) };
       done.push(e.id);
       added.push({ type, id: e.id, name: `InBody scan ${e.date}` });
-    } else if (type === 'session') {
+    } else if (type === 'session' || type === 'workout') {
       if (!isDate(e.date) || !Array.isArray(e.exercises)) continue;
       const sets = {};
       const names = {};
