@@ -141,3 +141,24 @@ test('applyInbox logs a free workout with working sets, time, calories and a not
   // applying the same note again doesn't duplicate it
   assert.equal(applyInbox(r.state, [{ id: 'n2', type: 'note', date: '2026-12-16', text: 'Felt strong' }]).state.days['2026-12-16'].note, 'Felt strong');
 });
+
+test('a session with real minutes replaces the estimate and a hand-typed duplicate', () => {
+  const start = {
+    ...emptyState(),
+    profile: { ...emptyState().profile, weightKg: 57.6 },
+    days: { '2026-12-16': { meals: [], steps: 0, workouts: [
+      { activity: 'strength_heavy', minutes: 60, kcal: null },
+      { activity: 'tennis', minutes: 60, kcal: null, recurring: true },
+      { activity: 'strength_session', minutes: 38, kcal: 146, fromPlan: true },
+    ] } },
+  };
+  const r = applyInbox(start, [{
+    id: 'w2', type: 'session', date: '2026-12-16', title: 'Glute day', minutes: 60, replaceManual: true,
+    exercises: [{ id: 'hip_thrust', name: 'Hip thrust', sets: [{ kg: 40, reps: 8 }] }],
+  }]);
+  const w = r.state.days['2026-12-16'].workouts;
+  assert.deepEqual(w.map((x) => x.activity), ['tennis', 'strength_session']);
+  assert.equal(w[1].minutes, 60);
+  assert.equal(w[1].kcal, 230); // (5 - 1) x 57.6 kg x 1 h
+  assert.equal(r.state.sessions['2026-12-16'].minutes, 60);
+});

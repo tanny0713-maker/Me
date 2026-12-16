@@ -159,6 +159,9 @@
     <section class="card" data-view="plan" id="free-session" aria-labelledby="free-title" hidden>
       <h2 id="free-title">Workout</h2>
       <p id="free-meta" class="estimate"></p>
+      <label class="inline small">Actual time (min)
+        <input id="free-minutes" type="number" min="5" max="300" step="1">
+      </label>
       <ul id="free-list" class="free-list"></ul>
       <p id="free-note" class="day-note"></p>
       <button type="button" id="clear-free" class="secondary">Clear this date's workout</button>
@@ -171,6 +174,9 @@
       </div>
       <p id="session-title" class="muted"></p>
       <p id="session-estimate" class="estimate"></p>
+      <label class="inline small">Actual time (min)
+        <input id="session-minutes" type="number" min="5" max="300" step="1" placeholder="auto">
+      </label>
       <div id="exercises"></div>
       <div class="finisher">
         <h3>Interval finisher</h3>

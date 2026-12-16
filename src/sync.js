@@ -68,9 +68,12 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
  * - meal:    { date, name, kcal, protein, carbs, fat } (macros in grams)
  * - scan:    { date, weightKg, smmKg, fatMassKg, bodyFatPct, bmr, visceralFat, score }
  * - profile: any of { age, heightCm, weightKg, bodyFatPct, measuredBmr, ... }
- * - session: { date, title, note, warmups, exercises: [{ id, name, sets: [{ kg, reps }] }] }
+ * - session: { date, title, note, warmups, minutes, replaceManual,
+ *              exercises: [{ id, name, sets: [{ kg, reps }] }] }
  *            a workout logged freely; working sets only (warm-ups are a count).
- *            Its time and calories are worked out like any other session.
+ *            `minutes` is the real duration if known, otherwise it is
+ *            estimated from the sets. `replaceManual` removes workouts typed
+ *            in by hand that day (not tennis), when they were the same one.
  * - note:    { date, text } a note for the day
  * Meals are merged once (by inboxId); scans replace a scan on the same date;
  * profile fields overwrite. Malformed entries are ignored and left alone.
@@ -127,17 +130,21 @@ export function applyInbox(state, entries) {
       }
       if (!Object.keys(sets).length) continue;
       const warmups = Math.max(0, num(e.warmups) ?? 0);
-      const minutes = estimateLoggedMinutes(sets, warmups);
+      const given = num(e.minutes);
+      const minutes = given > 0 && given <= 300 ? Math.round(given) : estimateLoggedMinutes(sets, warmups);
       const kcal = strengthKcal(minutes, next.profile.weightKg);
       const title = typeof e.title === 'string' && e.title.trim() ? e.title.trim().slice(0, 60) : 'Workout';
       const note = typeof e.note === 'string' ? e.note.trim().slice(0, 500) : '';
       next = {
         ...next,
-        sessions: { ...next.sessions, [e.date]: { day: 'free', title, note, sets, names, warmups } },
+        sessions: {
+          ...next.sessions,
+          [e.date]: { day: 'free', title, note, sets, names, warmups, ...(given > 0 ? { minutes } : {}) },
+        },
       };
       const day = next.days[e.date] ?? { meals: [], workouts: [], steps: 0 };
       const workouts = [
-        ...day.workouts.filter((w) => !w.fromPlan),
+        ...day.workouts.filter((w) => !w.fromPlan && !(e.replaceManual && !w.recurring)),
         { activity: 'strength_session', minutes, kcal, fromPlan: true, label: title },
       ];
       next = { ...next, days: { ...next.days, [e.date]: { ...day, workouts } } };

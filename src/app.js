@@ -423,6 +423,8 @@ function renderPlan() {
   $('#finisher-done-row').hidden = !fin;
 
   $('#clear-session').hidden = !saved;
+  const mins = $('#session-minutes');
+  if (document.activeElement !== mins) mins.value = saved?.minutes ?? '';
   updateSessionEstimate();
 }
 
@@ -443,6 +445,7 @@ function renderFreeSession(saved) {
       return li;
     }),
   );
+  if (document.activeElement !== $('#free-minutes')) $('#free-minutes').value = workout?.minutes ?? '';
   $('#free-note').textContent = saved.note ? `“${saved.note}”` : '';
   $('#free-note').hidden = !saved.note;
 }
@@ -466,18 +469,22 @@ function sessionEstimate() {
   const exs = chosenExercises(key).map((c) => c.ex);
   const logged = readSessionInputs();
   const anyLogged = Object.keys(logged).length > 0;
-  const minutes = estimateSessionMinutes(exs, anyLogged ? logged : null);
+  const actual = Number($('#session-minutes').value) || 0;
+  const minutes = actual > 0 ? Math.round(actual) : estimateSessionMinutes(exs, anyLogged ? logged : null);
   const kcal = strengthKcal(minutes, state.profile.weightKg);
   const fin = chosenFinisher();
   const finDone = $('#finisher-done').checked;
-  const finKcal = fin && (finDone || !anyLogged) ? finisherKcal(fin, state.profile.weightKg) : 0;
-  const finMin = fin && (finDone || !anyLogged) ? finisherMinutes(fin) : 0;
-  return { key, minutes, kcal, fin, finDone, finKcal, finMin, anyLogged, logged };
+  const countFin = fin && (finDone || (!anyLogged && !actual));
+  const finKcal = countFin ? finisherKcal(fin, state.profile.weightKg) : 0;
+  const finMin = countFin ? finisherMinutes(fin) : 0;
+  return { key, minutes, kcal, fin, finDone, finKcal, finMin, anyLogged, logged, actual };
 }
 
 function updateSessionEstimate() {
   const e = sessionEstimate();
-  $('#session-estimate').textContent = e.anyLogged
+  $('#session-estimate').textContent = e.actual
+    ? `${e.minutes + e.finMin} min: ${fmt(e.kcal + e.finKcal)} kcal burned.`
+    : e.anyLogged
     ? `So far: about ${e.minutes + e.finMin} min and ${fmt(e.kcal + e.finKcal)} kcal burned (worked out from your sets, reps and rest).`
     : `Planned: about ${e.minutes + e.finMin} min and ${fmt(e.kcal + e.finKcal)} kcal burned${e.fin ? ', including the finisher' : ''}.`;
 }
@@ -678,6 +685,24 @@ $('#use-latest').addEventListener('click', () => {
 });
 
 $('#exercises').addEventListener('input', updateSessionEstimate);
+$('#session-minutes').addEventListener('input', updateSessionEstimate);
+$('#free-minutes').addEventListener('change', (e) => {
+  const minutes = Math.round(Number(e.target.value) || 0);
+  const saved = state.sessions[date];
+  if (!saved || minutes <= 0) return;
+  const withSession = { ...state, sessions: { ...state.sessions, [date]: { ...saved, minutes } } };
+  commit(
+    updateDay(withSession, date, (d) => {
+      for (const w of d.workouts) {
+        if (w.fromPlan && w.activity === 'strength_session') {
+          w.minutes = minutes;
+          w.kcal = strengthKcal(minutes, state.profile.weightKg);
+        }
+      }
+      return d;
+    }),
+  );
+});
 $('#finisher-done').addEventListener('change', updateSessionEstimate);
 $('#finisher').addEventListener('change', (e) => {
   commit({ ...state, planChoices: { ...state.planChoices, finisher: e.target.value } });
@@ -695,7 +720,14 @@ $('#finish-session').addEventListener('click', () => {
     return;
   }
   const choices = Object.fromEntries(chosenExercises(e.key).map(({ slot, ex }) => [slot.id, ex.id]));
-  const session = { day: e.key, sets: e.logged, choices, finisher: e.fin?.id ?? null, finisherDone: e.finDone };
+  const session = {
+    day: e.key,
+    sets: e.logged,
+    choices,
+    finisher: e.fin?.id ?? null,
+    finisherDone: e.finDone,
+    ...(e.actual ? { minutes: e.minutes } : {}),
+  };
   const withSession = { ...state, sessions: { ...state.sessions, [date]: session } };
   const next = updateDay(withSession, date, (d) => {
     d.workouts = d.workouts.filter((w) => !w.fromPlan);
