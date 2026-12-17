@@ -449,3 +449,13 @@ h1, h2, h3, #date-label, .routine strong { color: var(--head-ink); }
 .goal-row.smmKg .bar > div { background: var(--rose); }
 .goal-row.bodyFatPct .bar > div { background: var(--accent); }
 .goal-row.weightKg .bar > div { background: var(--lime); }
+
+/* ---- meal edit ---- */
+.entries li.editable { grid-template-columns: 1fr auto auto; }
+.entries li.editable > .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.entries li.editable > .remove { grid-column: 3; }
+.edit-btn { background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 10px; min-height: 36px; padding: 4px 12px; font-weight: 700; font-size: 0.85rem; }
+.entries li.editing { display: block; }
+.meal-edit { padding: 4px 0; }
+.edit-actions { display: flex; gap: 8px; }
+.edit-actions button { flex: 1; }

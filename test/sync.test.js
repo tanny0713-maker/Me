@@ -162,3 +162,31 @@ test('a session with real minutes replaces the estimate and a hand-typed duplica
   assert.equal(w[1].kcal, 230); // (5 - 1) x 57.6 kg x 1 h
   assert.equal(r.state.sessions['2026-12-16'].minutes, 60);
 });
+
+test('applyInbox meal_update fills in an existing meal without adding one', () => {
+  const state = {
+    profile: {},
+    days: {
+      '2026-12-17': {
+        meals: [
+          { name: 'Latte', kcal: 120, protein: 6, carbs: 10, fat: 7 },
+          { name: 'Brown sugar latte', kcal: null, protein: 0, carbs: 0, fat: 0 },
+          { name: 'Latte', kcal: null, protein: 0, carbs: 0, fat: 0 },
+        ],
+        workouts: [],
+        steps: 0,
+      },
+    },
+  };
+  const r = applyInbox(state, [
+    { id: 'u1', type: 'meal_update', date: '2026-12-17', name: ' latte ', kcal: 125, protein: 6, carbs: 10, fat: 7 },
+    { id: 'u2', type: 'meal_update', date: '2026-12-17', name: 'Brown Sugar Latte', kcal: 185, protein: 6, carbs: 25, fat: 7 },
+    { id: 'u3', type: 'meal_update', date: '2026-12-17', name: 'Pizza', kcal: 500 },
+  ]);
+  const meals = r.state.days['2026-12-17'].meals;
+  assert.equal(meals.length, 3);
+  assert.equal(meals[0].kcal, 120); // the filled-in latte is left alone
+  assert.equal(meals[2].kcal, 125); // the blank one gets the numbers
+  assert.deepEqual(meals[1], { name: 'Brown sugar latte', kcal: 185, protein: 6, carbs: 25, fat: 7 });
+  assert.deepEqual(r.done, ['u1', 'u2']);
+});

@@ -89,7 +89,7 @@ const numOrNull = (v) => (v === '' || v === undefined ? null : Number(v));
 
 // ---- rendering -----------------------------------------------------------
 
-function entryItem(text, detail, onRemove) {
+function entryItem(text, detail, onRemove, onEdit) {
   const li = document.createElement('li');
   const main = document.createElement('span');
   main.textContent = text;
@@ -103,7 +103,64 @@ function entryItem(text, detail, onRemove) {
   btn.textContent = '×';
   btn.addEventListener('click', onRemove);
   li.append(main, sub, btn);
+  if (onEdit) {
+    li.classList.add('editable');
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'edit-btn';
+    edit.textContent = 'Edit';
+    edit.setAttribute('aria-label', `Edit ${text}`);
+    edit.addEventListener('click', () => onEdit(li));
+    li.append(edit);
+  }
   return li;
+}
+
+/** Swap a meal row for a small form to change its name, kcal and macros. */
+function editMeal(li, index) {
+  const m = getDay(state, date).meals[index];
+  if (!m) return;
+  const form = make('form', { className: 'meal-edit stack-form' });
+  const field = (label, name, value, attrs = {}) => {
+    const l = make('label', {}, label);
+    const input = make('input', { name, value: value ?? '', ...attrs });
+    l.append(input);
+    return l;
+  };
+  const numAttrs = { type: 'number', inputMode: 'decimal', min: '0', step: '0.1' };
+  const grid = make('div', { className: 'grid4' });
+  grid.append(
+    field('kcal', 'kcal', m.kcal, { ...numAttrs, step: '1', placeholder: 'auto' }),
+    field('Protein g', 'protein', m.protein, numAttrs),
+    field('Carbs g', 'carbs', m.carbs, numAttrs),
+    field('Fat g', 'fat', m.fat, numAttrs),
+  );
+  const buttons = make('div', { className: 'edit-actions' });
+  const cancel = make('button', { type: 'button', className: 'secondary' }, 'Cancel');
+  cancel.addEventListener('click', () => render());
+  buttons.append(make('button', { type: 'submit' }, 'Save'), cancel);
+  form.append(field('Meal', 'name', m.name, { required: true }), grid, buttons,
+    make('p', { className: 'muted small' }, 'Leave kcal empty and it is worked out from protein, carbs and fat.'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = formValues(form);
+    commit(
+      updateDay(state, date, (d) => {
+        d.meals[index] = {
+          ...d.meals[index],
+          name: String(v.name).trim().slice(0, 120) || d.meals[index].name,
+          kcal: numOrNull(v.kcal),
+          protein: numOrNull(v.protein) ?? 0,
+          carbs: numOrNull(v.carbs) ?? 0,
+          fat: numOrNull(v.fat) ?? 0,
+        };
+        return d;
+      }),
+    );
+  });
+  li.replaceChildren(form);
+  li.classList.add('editing');
+  form.elements.kcal.focus();
 }
 
 function removeAt(key, index) {
@@ -793,6 +850,7 @@ function render() {
         m.name || 'Meal',
         `${fmt(s2.intake)} kcal · P ${Number(m.protein) || 0} · C ${Number(m.carbs) || 0} · F ${Number(m.fat) || 0}`,
         () => removeAt('meals', i),
+        (li) => editMeal(li, i),
       );
     }),
   );

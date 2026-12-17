@@ -76,6 +76,11 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
  *            in by hand that day (not tennis), when they were the same one.
  * - workout: same as session (newer name, so older open pages skip it)
  * - note:    { date, text } a note for the day
+ * - meal_update: { date, name, kcal, protein, carbs, fat } fills in or fixes
+ *            a meal already logged that day, matched by name (case and
+ *            spacing ignored; the first match with no macros wins, else the
+ *            first match). `index` (0-based) picks a meal instead of the name.
+ *            Older open pages skip this type and leave it in the inbox.
  * Meals are merged once (by inboxId); scans replace a scan on the same date;
  * profile fields overwrite. Malformed entries are ignored and left alone.
  * Returns { state, added: [merged entries], done: [ids safe to delete] }.
@@ -160,6 +165,25 @@ export function applyInbox(state, entries) {
       }
       done.push(e.id);
       added.push({ type, id: e.id, name: 'a note' });
+    } else if (type === 'meal_update') {
+      if (!isDate(e.date)) continue;
+      const day = next.days[e.date];
+      const meals = day?.meals ?? [];
+      const key = (v) => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+      let i = Number.isInteger(e.index) && e.index >= 0 && e.index < meals.length ? e.index : -1;
+      if (i < 0 && typeof e.name === 'string' && e.name.trim()) {
+        const hits = meals.map((m, j) => [m, j]).filter(([m]) => key(m.name) === key(e.name));
+        const blank = hits.find(([m]) => num(m.kcal) === null && !num(m.protein) && !num(m.carbs) && !num(m.fat));
+        i = (blank ?? hits[0])?.[1] ?? -1;
+      }
+      if (i < 0) continue;
+      const patch = {};
+      for (const k of ['kcal', 'protein', 'carbs', 'fat']) if (k in e) patch[k] = k === 'kcal' ? num(e[k]) : num(e[k]) ?? 0;
+      if (!Object.keys(patch).length) continue;
+      const updated = meals.map((m, j) => (j === i ? { ...m, ...patch } : m));
+      next = { ...next, days: { ...next.days, [e.date]: { ...day, meals: updated } } };
+      done.push(e.id);
+      added.push({ type, id: e.id, name: `${meals[i].name} updated` });
     } else if (type === 'profile') {
       const patch = {};
       for (const k of PROFILE_KEYS) {
