@@ -9,6 +9,7 @@ import {
   workoutKcal,
   dayType,
 } from './calc.js';
+import { foodPrompt, readEstimate } from './food.js';
 import { GOAL_TEXT, readGoal, goalProgress } from './goal.js';
 import { loadState, saveState, getDay, updateDay, normalizeState } from './store.js';
 import { SCAN_FIELDS, normalizeScan, sortScans, assessProgress, profileFromScan } from './inbody.js';
@@ -139,8 +140,13 @@ function editMeal(li, index) {
   const cancel = make('button', { type: 'button', className: 'secondary' }, 'Cancel');
   cancel.addEventListener('click', () => render());
   buttons.append(make('button', { type: 'submit' }, 'Save'), cancel);
-  form.append(field('Meal', 'name', m.name, { required: true }), grid, buttons,
-    make('p', { className: 'muted small' }, 'Leave kcal empty and it is worked out from protein, carbs and fat.'));
+  const status = make('span', { className: 'small muted' });
+  status.setAttribute('role', 'status');
+  const recalc = make('button', { type: 'button', className: 'secondary' }, 'Recalculate');
+  recalc.addEventListener('click', () => fillMacros(form, status));
+  const calcRow = make('div', { className: 'calc-row' });
+  calcRow.append(recalc, status);
+  form.append(field('Meal (with amount)', 'name', m.name, { required: true }), calcRow, grid, buttons);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = formValues(form);
@@ -484,13 +490,15 @@ function renderWeekPlan() {
       const w = PLAN.week[wd];
       const done = doneOn(iso);
       const pick = state.days[iso]?.dayType;
-      const kind = done ? 'done' : pick === 'rest' ? 'rest' : pick === 'train' ? 'lift' : w.session ? 'lift' : w.tennis ? 'tennis' : 'rest';
+      const kind = done ? 'done' : pick === 'rest' ? 'rest' : pick === 'train' ? 'lift' : pick === 'tennis' ? 'tennis' : w.session ? 'lift' : w.tennis ? 'tennis' : 'rest';
       const what = done
         ? `✓ ${done.label}`
         : pick === 'rest'
         ? 'Rest'
         : pick === 'train'
         ? 'Full body'
+        : pick === 'tennis'
+        ? 'Tennis'
         : w.session
         ? `Session ${w.session}`
         : w.tennis
@@ -507,6 +515,8 @@ function renderWeekPlan() {
     ? `Training day: ${done.label}${done.minutes ? `, ${done.minutes} min` : ''}. Your calorie target includes it.`
     : state.days[date]?.dayType === 'rest'
     ? 'Rest day today (your choice). Walk 7,000 to 10,000 steps.'
+    : state.days[date]?.dayType === 'tennis'
+    ? 'Tennis day today (your choice). Log the lesson on the Today tab when you’re done.'
     : state.days[date]?.dayType === 'train'
     ? 'Full body day today (your choice). Pick a routine below.'
     : `Planned: ${PLAN.week[today].note}`;
@@ -802,10 +812,9 @@ function renderProfile(s) {
 function dayPlan(iso = date) {
   const day = getDay(state, iso);
   const w = PLAN.week[weekdayOf(iso)];
-  const dt = dayType(day, Boolean(w.session || w.tennis));
-  if (dt.type !== 'train' || dt.locked) return { ...dt, plannedKcal: 0, label: null, minutes: 0 };
-  // An unpicked tennis day plans the lesson; otherwise a full-body routine.
-  if (w.tennis && !dt.chosen) {
+  const dt = dayType(day, w.tennis ? 'tennis' : Boolean(w.session));
+  if (dt.type === 'rest' || dt.locked) return { ...dt, plannedKcal: 0, label: null, minutes: 0 };
+  if (dt.type === 'tennis') {
     return { ...dt, plannedKcal: workoutKcal({ activity: 'tennis', minutes: 60 }, state.profile.weightKg), label: 'Tennis lesson', minutes: 60 };
   }
   const key = currentPlanDay();
@@ -823,6 +832,9 @@ function renderDayType(dp, s) {
   go.hidden = dp.type !== 'train' || dp.locked;
   if (dp.locked) {
     sub.textContent = `You logged ${fmt(s.exercise)} kcal of training, so today counts as a training day.`;
+  } else if (dp.type === 'tennis') {
+    sub.textContent = `Tennis lesson, 1 hour: about ${fmt(dp.plannedKcal)} kcal on top of your resting burn is added to your target until you log it.`;
+    go.hidden = true;
   } else if (dp.type === 'train') {
     sub.textContent = `${dp.label}, about ${dp.minutes} min. ${fmt(dp.plannedKcal)} kcal is added to your target until you log it.`;
     go.textContent = dp.key ? 'Open routine ›' : 'See plan ›';
@@ -1050,8 +1062,83 @@ $('#clear-session').addEventListener('click', () => {
   $('#session-msg').textContent = 'Session cleared.';
 });
 
-$('#meal-form').addEventListener('submit', (e) => {
+// ---- food estimates (asks Claude through the page's `sample` capability) ----
+
+let samplerP = null;
+function sampler() {
+  samplerP ??= (window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null));
+  return samplerP;
+}
+
+/** Estimate kcal and macros for a typed food. Resolves an estimate, or throws with a message to show. */
+async function estimateFood(text) {
+  const sample = await sampler();
+  if (!sample) throw new Error('Auto-calculate isn’t available here. Type the numbers instead.');
+  let value;
+  try {
+    value = await sample.json(foodPrompt(text), { modelTier: 'default' });
+  } catch (err) {
+    if (err?.code === 'not_granted') throw new Error('Allow Claude to estimate food to use auto-calculate.');
+    if (err?.code === 'rate_limited') throw new Error('Too many estimates just now. Try again in a minute.');
+    throw new Error('Couldn’t estimate that. Try again, or type the numbers.');
+  }
+  const est = readEstimate(value);
+  if (!est) throw new Error('That doesn’t look like a food. Add what and how much.');
+  return est;
+}
+
+/** Fill a form's kcal / protein / carbs / fat fields from the food it names. */
+function fillMacros(form, status) {
+  const p = fillMacrosNow(form, status);
+  form._pending = p;
+  p.finally(() => { if (form._pending === p) form._pending = null; });
+  return p;
+}
+
+async function fillMacrosNow(form, status) {
+  const text = form.elements.name.value.trim();
+  if (text.length < 2) return null;
+  const asked = text;
+  form.dataset.estimating = asked;
+  status.textContent = 'Calculating…';
+  try {
+    const est = await estimateFood(asked);
+    if (form.dataset.estimating !== asked || form.elements.name.value.trim() !== asked) return null; // text changed meanwhile
+    for (const k of ['kcal', 'protein', 'carbs', 'fat']) form.elements[k].value = est[k];
+    form.dataset.estimatedFor = asked;
+    status.textContent = `≈ ${est.kcal} kcal${est.note ? ` · ${est.note}` : ''}. Change any number if it’s off.`;
+    return est;
+  } catch (err) {
+    status.textContent = err.message;
+    return null;
+  } finally {
+    if (form.dataset.estimating === asked) delete form.dataset.estimating;
+  }
+}
+
+const mealForm = $('#meal-form');
+const noNumbers = (f) => ['kcal', 'protein', 'carbs', 'fat'].every((k) => f.elements[k].value === '');
+$('#meal-calc').addEventListener('click', () => fillMacros(mealForm, $('#meal-est')));
+// Fills in as soon as she finishes typing the food (leaves the field or presses Enter).
+mealForm.elements.name.addEventListener('change', () => {
+  const t = mealForm.elements.name.value.trim();
+  if (t && t !== mealForm.dataset.estimatedFor && (noNumbers(mealForm) || mealForm.dataset.estimatedFor)) fillMacros(mealForm, $('#meal-est'));
+});
+mealForm.elements.name.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && noNumbers(mealForm)) {
+    e.preventDefault();
+    fillMacros(mealForm, $('#meal-est'));
+  }
+});
+
+$('#meal-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  // No numbers yet: estimate first so a meal is never saved as 0 kcal.
+  if (e.target._pending) await e.target._pending;
+  if (noNumbers(e.target)) {
+    const est = await fillMacros(e.target, $('#meal-est'));
+    if (!est) return;
+  }
   const v = formValues(e.target);
   commit(
     updateDay(state, date, (d) => {
@@ -1066,6 +1153,8 @@ $('#meal-form').addEventListener('submit', (e) => {
     }),
   );
   e.target.reset();
+  delete e.target.dataset.estimatedFor;
+  $('#meal-est').textContent = 'Added.';
   e.target.elements.name.focus();
 });
 

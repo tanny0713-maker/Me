@@ -459,3 +459,10 @@ h1, h2, h3, #date-label, .routine strong { color: var(--head-ink); }
 .meal-edit { padding: 4px 0; }
 .edit-actions { display: flex; gap: 8px; }
 .edit-actions button { flex: 1; }
+
+/* ---- auto macros ---- */
+.calc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.calc-row button { min-height: 40px; padding: 6px 14px; flex: 0 0 auto; }
+.calc-row span { flex: 1 1 140px; }
+.daytype .seg button[data-daytype="tennis"][aria-pressed="true"] { background: var(--clay); border-color: var(--clay); }
+.daytype .seg button { white-space: nowrap; padding-left: 6px; padding-right: 6px; }

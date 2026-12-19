@@ -140,12 +140,18 @@ export function weekdayOf(iso) {
 /**
  * Whether a date is a training or a rest day. A logged workout always makes
  * it training; otherwise the person's own choice wins over the schedule.
- * scheduled: true when the weekly plan has a session or tennis that day.
+ * scheduled: 'tennis' for a planned lesson, true for a planned session, else false.
+ * Types: 'train' (full body), 'tennis' or 'rest'; tennis counts as training.
  */
 export function dayType(day, scheduled) {
-  if ((day?.workouts ?? []).length > 0) return { type: 'train', locked: true, chosen: false };
-  if (day?.dayType === 'train' || day?.dayType === 'rest') return { type: day.dayType, locked: false, chosen: true };
-  return { type: scheduled ? 'train' : 'rest', locked: false, chosen: false };
+  const workouts = day?.workouts ?? [];
+  if (workouts.length > 0) {
+    const onlyTennis = workouts.every((w) => w.activity === 'tennis');
+    return { type: onlyTennis ? 'tennis' : 'train', locked: true, chosen: false };
+  }
+  if (['train', 'rest', 'tennis'].includes(day?.dayType)) return { type: day.dayType, locked: false, chosen: true };
+  const auto = scheduled === 'tennis' ? 'tennis' : scheduled ? 'train' : 'rest';
+  return { type: auto, locked: false, chosen: false };
 }
 
 /** Recurring activities planned for a date that are not logged yet. */

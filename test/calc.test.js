@@ -177,11 +177,14 @@ test('tennis is offered on Monday and Saturday until it is logged', () => {
 import { dayType as dayTypeFn, summarizeDay as summarize2, DEFAULT_PROFILE as DP } from '../src/calc.js';
 
 test('dayType: logged workout wins, then choice, then schedule', () => {
-  assert.deepEqual(dayTypeFn({ workouts: [{ activity: 'tennis', minutes: 60 }], dayType: 'rest' }, false), { type: 'train', locked: true, chosen: false });
+  assert.deepEqual(dayTypeFn({ workouts: [{ activity: 'strength_session', minutes: 60 }], dayType: 'rest' }, false), { type: 'train', locked: true, chosen: false });
   assert.equal(dayTypeFn({ workouts: [], dayType: 'rest' }, true).type, 'rest');
   assert.equal(dayTypeFn({ workouts: [], dayType: 'train' }, false).type, 'train');
   assert.equal(dayTypeFn({ workouts: [] }, true).type, 'train');
   assert.equal(dayTypeFn(undefined, false).type, 'rest');
+  assert.equal(dayTypeFn({ workouts: [] }, 'tennis').type, 'tennis');
+  assert.equal(dayTypeFn({ workouts: [], dayType: 'tennis' }, false).type, 'tennis');
+  assert.equal(dayTypeFn({ workouts: [{ activity: 'tennis', minutes: 60 }] }, false).type, 'tennis');
 });
 
 test('summarizeDay adds planned kcal only until a workout is logged', () => {

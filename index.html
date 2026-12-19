@@ -52,8 +52,9 @@
       <div class="daytype" role="group" aria-labelledby="daytype-h">
         <span id="daytype-h" class="daytype-label">Today is a</span>
         <div class="seg">
-          <button type="button" data-daytype="train" aria-pressed="false">Full body day</button>
-          <button type="button" data-daytype="rest" aria-pressed="false">Rest day</button>
+          <button type="button" data-daytype="train" aria-pressed="false">Full body</button>
+          <button type="button" data-daytype="tennis" aria-pressed="false">Tennis</button>
+          <button type="button" data-daytype="rest" aria-pressed="false">Rest</button>
         </div>
         <p class="daytype-sub small"><span id="daytype-sub"></span> <button type="button" id="daytype-go" class="link-btn" hidden>Open routine ›</button></p>
       </div>
@@ -97,7 +98,11 @@
       <details class="adder" id="meal-adder">
       <summary>+ Add a meal</summary>
       <form id="meal-form" class="stack-form">
-        <label>What did you eat?<input name="name" placeholder="e.g. Chicken rice bowl" required></label>
+        <label>What did you eat? Include amounts<input name="name" placeholder="e.g. 2 eggs on toast + 250 ml latte" required autocomplete="off"></label>
+        <div class="calc-row">
+          <button type="button" id="meal-calc" class="secondary">Calculate macros</button>
+          <span id="meal-est" class="small muted" role="status"></span>
+        </div>
         <div class="grid4">
           <label>kcal<input name="kcal" type="number" inputmode="numeric" min="0" step="1" placeholder="auto"></label>
           <label>Protein g<input name="protein" type="number" inputmode="decimal" min="0" step="0.1"></label>
@@ -105,7 +110,7 @@
           <label>Fat g<input name="fat" type="number" inputmode="decimal" min="0" step="0.1"></label>
         </div>
         <button type="submit" class="wide">Add meal</button>
-        <p class="muted small">Leave kcal empty and it's worked out from protein, carbs and fat.</p>
+        <p class="muted small">Type the food and amount: kcal, protein, carbs and fat fill in by themselves. You can change any number before adding.</p>
       </form>
       </details>
     </section>
