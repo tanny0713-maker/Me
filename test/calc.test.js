@@ -161,7 +161,8 @@ test('tennis matches the InBody figure (173 kcal per 30 min at 57.6 kg)', () => 
   // gross kcal = MET x kg x hours
   assert.equal(Math.round(ACTS.tennis.met * 57.6 * 0.5), 173);
   // the app counts the part above resting: (6 - 1) x 55 x 1 h
-  assert.equal(workoutKcal({ activity: 'tennis', minutes: 60 }, 55), 275);
+  assert.equal(workoutKcal({ activity: 'tennis', minutes: 60 }, 55), 350);
+  assert.equal(workoutKcal({ activity: 'tennis', minutes: 90 }, 55), 525);
 });
 
 test('tennis is offered on Monday and Saturday until it is logged', () => {

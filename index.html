@@ -231,6 +231,19 @@
       <h2 id="session-h">Choose a routine</h2>
       <p class="muted small">Tap one to see its exercises. Every exercise has an “Option” menu to swap it.</p>
       <div class="routines" id="day-picker" role="group" aria-label="Routines"></div>
+      <div id="tennis-parts" class="tennis-parts" hidden>
+        <h3>Tennis</h3>
+        <label class="tennis-time">How long did you play? (minutes)
+          <input id="tennis-minutes" type="number" inputmode="numeric" min="5" max="300" step="5" value="60">
+        </label>
+        <div class="chips" id="tennis-quick" aria-label="Quick times"></div>
+        <p id="tennis-estimate" class="estimate"></p>
+        <div class="buttons">
+          <button type="button" id="save-tennis">Save tennis and add to daily log</button>
+        </div>
+        <p id="tennis-msg" class="small" role="status"></p>
+      </div>
+      <div id="lift-parts">
       <p id="session-title" class="muted"></p>
       <p id="session-estimate" class="estimate"></p>
       <label class="inline small">Actual time (min)
@@ -251,6 +264,7 @@
         <button type="button" id="clear-session" class="secondary">Clear this date's session</button>
       </div>
       <p id="session-msg" class="small" role="status"></p>
+      </div>
     </section>
     <section class="card" data-view="plan" id="free-session" aria-labelledby="free-title" hidden>
       <p class="muted small">Logged today</p>

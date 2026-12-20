@@ -71,6 +71,7 @@ let edited = false; // an entry was made before the cloud copy arrived
 let date = localIso();
 let tab = 'log';
 let planDay = null; // session picked in the plan tab; null = automatic
+let tennisMode = null; // Tennis picked (true) or a routine picked (false); null = automatic
 
 function commit(next) {
   state = next;
@@ -290,6 +291,7 @@ function renderWeek() {
       col.addEventListener('click', () => {
         date = row.date;
         planDay = null;
+        tennisMode = null;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -451,6 +453,34 @@ function renderBody() {
 
 // ---- workout plan ----------------------------------------------------------
 
+const TENNIS_PER_HOUR = ACTIVITIES.tennis.kcalPerHour;
+
+/** Show tennis on the Workout tab: picked there, or chosen / planned / logged for the day. */
+function isTennisMode() {
+  if (tennisMode !== null) return tennisMode;
+  if (PLAN.days[state.sessions[date]?.day]) return false;
+  const day = getDay(state, date);
+  if (day.workouts.some((w) => w.activity === 'tennis')) return true;
+  return dayPlan().type === 'tennis';
+}
+
+function renderTennis() {
+  const logged = getDay(state, date).workouts.find((w) => w.activity === 'tennis');
+  const input = $('#tennis-minutes');
+  if (document.activeElement !== input && logged && input.dataset.for !== date) input.value = logged.minutes;
+  input.dataset.for = date;
+  updateTennisEstimate(logged);
+  $('#save-tennis').textContent = logged ? 'Update tennis time' : 'Save tennis and add to daily log';
+}
+
+function updateTennisEstimate(logged = getDay(state, date).workouts.find((w) => w.activity === 'tennis')) {
+  const minutes = Number($('#tennis-minutes').value) || 0;
+  const kcal = workoutKcal({ activity: 'tennis', minutes }, state.profile.weightKg);
+  $('#tennis-estimate').textContent = minutes > 0
+    ? `${minutes} min of tennis ≈ ${fmt(kcal)} kcal burned.${logged ? ` Logged now: ${logged.minutes} min, ${fmt(workoutKcal(logged, state.profile.weightKg))} kcal.` : ''}`
+    : 'Enter the minutes you played.';
+}
+
 function currentPlanDay() {
   const savedDay = state.sessions[date]?.day;
   return (
@@ -472,7 +502,8 @@ function doneOn(iso) {
     const w = workouts.find((x) => x.fromPlan && x.activity === 'strength_session');
     return { label: PLAN.days[sess.day] ? `Session ${sess.day}` : sess.title || 'Workout', minutes: w?.minutes };
   }
-  if (workouts.some((x) => x.activity === 'tennis')) return { label: 'Tennis', minutes: 60 };
+  const t = workouts.find((x) => x.activity === 'tennis');
+  if (t) return { label: 'Tennis', minutes: Number(t.minutes) || 60 };
   if (workouts.length) {
     const minutes = workouts.reduce((t, x) => t + (Number(x.minutes) || 0), 0);
     return { label: 'Workout', minutes };
@@ -562,11 +593,28 @@ function renderPlan() {
   const saved = free ? null : logged;
   const key = currentPlanDay();
   const day = PLAN.days[key];
+  const tennis = isTennisMode();
+  $('#tennis-parts').hidden = !tennis;
+  $('#lift-parts').hidden = tennis;
+  if (tennis) renderTennis();
+  const tennisBtn = make('button', { type: 'button', className: 'routine tennis-choice' });
+  tennisBtn.setAttribute('aria-pressed', String(tennis));
+  tennisBtn.append(
+    make('strong', {}, 'Tennis'),
+    make('span', { className: 'small' }, `Lesson or match · ~${TENNIS_PER_HOUR} kcal/hr`),
+    make('span', { className: 'small muted routine-ex' }, 'Enter how long you played'),
+  );
+  tennisBtn.addEventListener('click', () => {
+    tennisMode = true;
+    render();
+    $('#tennis-parts').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('#day-picker').replaceChildren(
+    tennisBtn,
     ...ROUTINES.map((k) => {
       const r = PLAN.days[k];
       const b = make('button', { type: 'button', className: 'routine' });
-      b.setAttribute('aria-pressed', String(k === key));
+      b.setAttribute('aria-pressed', String(!tennis && k === key));
       const mins = estimateSessionMinutes(r.exercises);
       b.append(
         make('strong', {}, r.short),
@@ -579,6 +627,7 @@ function renderPlan() {
           return;
         }
         planDay = k;
+        tennisMode = false;
         render();
         $('#session-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
@@ -955,6 +1004,37 @@ for (const b of document.querySelectorAll('[data-daytype]')) {
   });
 }
 
+$('#tennis-quick').replaceChildren(
+  ...[30, 45, 60, 90, 120].map((m) => {
+    const b = make('button', { type: 'button', className: 'chip' }, `${m} min`);
+    b.addEventListener('click', () => {
+      $('#tennis-minutes').value = m;
+      updateTennisEstimate();
+    });
+    return b;
+  }),
+);
+$('#tennis-minutes').addEventListener('input', () => updateTennisEstimate());
+$('#save-tennis').addEventListener('click', () => {
+  const minutes = Math.round(Number($('#tennis-minutes').value) || 0);
+  if (minutes < 5 || minutes > 300) {
+    $('#tennis-msg').textContent = 'Enter between 5 and 300 minutes.';
+    return;
+  }
+  commit(
+    updateDay(state, date, (d) => {
+      const i = d.workouts.findIndex((w) => w.activity === 'tennis');
+      const entry = { activity: 'tennis', minutes, kcal: null, recurring: true };
+      if (i >= 0) d.workouts[i] = { ...d.workouts[i], ...entry };
+      else d.workouts.push(entry);
+      if (d.dayType === 'rest') delete d.dayType;
+      return d;
+    }),
+  );
+  const kcal = workoutKcal({ activity: 'tennis', minutes }, state.profile.weightKg);
+  $('#tennis-msg').textContent = `Saved: ${minutes} min of tennis, ${fmt(kcal)} kcal. It's in today's log and calorie target.`;
+});
+
 $('#daytype-go').addEventListener('click', () => {
   tab = 'plan';
   render();
@@ -1045,6 +1125,7 @@ $('#finish-session').addEventListener('click', () => {
     return d;
   });
   planDay = null;
+  tennisMode = null;
   commit(next);
   $('#session-msg').textContent = `Session ${e.key} saved: about ${e.minutes + (e.finDone ? e.finMin : 0)} min and ${fmt(
     e.kcal + (e.finDone ? e.finKcal : 0),
@@ -1221,22 +1302,26 @@ $('#profile-form').addEventListener('submit', (e) => {
 $('#date').addEventListener('change', (e) => {
   if (e.target.value) {
     planDay = null;
+    tennisMode = null;
     date = e.target.value;
     render();
   }
 });
 $('#prev-day').addEventListener('click', () => {
   planDay = null;
+  tennisMode = null;
   date = shiftIso(date, -1);
   render();
 });
 $('#next-day').addEventListener('click', () => {
   planDay = null;
+  tennisMode = null;
   date = shiftIso(date, 1);
   render();
 });
 $('#today').addEventListener('click', () => {
   planDay = null;
+  tennisMode = null;
   date = localIso();
   render();
 });

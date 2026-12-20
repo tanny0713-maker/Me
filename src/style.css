@@ -466,3 +466,11 @@ h1, h2, h3, #date-label, .routine strong { color: var(--head-ink); }
 .calc-row span { flex: 1 1 140px; }
 .daytype .seg button[data-daytype="tennis"][aria-pressed="true"] { background: var(--clay); border-color: var(--clay); }
 .daytype .seg button { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+
+/* ---- tennis on the Workout tab ---- */
+.tennis-parts { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--sun-tint); }
+.tennis-parts h3 { margin: 0 0 8px; color: var(--head-ink); }
+.tennis-time { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.tennis-time input { max-width: 140px; font-size: 1.1rem; }
+.tennis-parts .chips { margin: 10px 0 4px; }
+.routine.tennis-choice[aria-pressed="true"] { background: var(--sun-tint); border-color: var(--clay); }

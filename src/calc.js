@@ -9,7 +9,8 @@ export const ACTIVITIES = {
   hiit: { label: 'HIIT / circuit', met: 8.0 },
   intervals: { label: 'Interval cardio', met: 7.0 },
   // InBody lists tennis at 173 kcal per 30 min at 57.6 kg, which is MET 6.0.
-  tennis: { label: 'Tennis lesson', met: 6.0 },
+  // Fontana's own figure for her 1-on-1 lessons: about 350 kcal an hour.
+  tennis: { label: 'Tennis', met: 6.0, kcalPerHour: 350 },
   running: { label: 'Running (~9 km/h)', met: 8.8 },
   cycling: { label: 'Cycling (moderate)', met: 6.8 },
   walking_brisk: { label: 'Brisk walk', met: 4.3 },
@@ -100,6 +101,7 @@ export function workoutKcal(workout, weightKg) {
   const activity = ACTIVITIES[workout.activity];
   const minutes = Number(workout.minutes) || 0;
   if (!activity || minutes <= 0) return 0;
+  if (activity.kcalPerHour) return round(activity.kcalPerHour * (minutes / 60));
   return round((activity.met - 1) * weightKg * (minutes / 60));
 }
 
