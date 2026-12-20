@@ -871,27 +871,6 @@ function dayPlan(iso = date) {
   return { ...dt, plannedKcal: strengthKcal(minutes, state.profile.weightKg), label: PLAN.days[key].title, minutes, key };
 }
 
-function renderDayType(dp, s) {
-  for (const b of document.querySelectorAll('[data-daytype]')) {
-    b.setAttribute('aria-pressed', String(b.dataset.daytype === dp.type));
-    b.disabled = dp.locked;
-  }
-  const sub = $('#daytype-sub');
-  const go = $('#daytype-go');
-  go.hidden = dp.type !== 'train' || dp.locked;
-  if (dp.locked) {
-    sub.textContent = `You logged ${fmt(s.exercise)} kcal of training, so today counts as a training day.`;
-  } else if (dp.type === 'tennis') {
-    sub.textContent = `Tennis lesson, 1 hour: about ${fmt(dp.plannedKcal)} kcal on top of your resting burn is added to your target until you log it.`;
-    go.hidden = true;
-  } else if (dp.type === 'train') {
-    sub.textContent = `${dp.label}, about ${dp.minutes} min. ${fmt(dp.plannedKcal)} kcal is added to your target until you log it.`;
-    go.textContent = dp.key ? 'Open routine ›' : 'See plan ›';
-  } else {
-    sub.textContent = 'Rest day: no session planned. Walk 7,000 to 10,000 steps and keep protein up.';
-  }
-}
-
 function render() {
   $('#date').value = date;
   const todayIso = localIso();
@@ -902,7 +881,6 @@ function render() {
   const day = getDay(state, date);
   const dp = dayPlan();
   const s = summarizeDay(day, state.profile, { plannedKcal: dp.plannedKcal });
-  renderDayType(dp, s);
 
   $('#meal-list').replaceChildren(
     ...day.meals.map((m, i) => {
@@ -992,17 +970,6 @@ $('#quick-adds').replaceChildren(
   }),
 );
 
-for (const b of document.querySelectorAll('[data-daytype]')) {
-  b.addEventListener('click', () => {
-    const pick = b.dataset.daytype;
-    commit(
-      updateDay(state, date, (d) => {
-        d.dayType = pick;
-        return d;
-      }),
-    );
-  });
-}
 
 $('#tennis-quick').replaceChildren(
   ...[30, 45, 60, 90, 120].map((m) => {
@@ -1035,11 +1002,6 @@ $('#save-tennis').addEventListener('click', () => {
   $('#tennis-msg').textContent = `Saved: ${minutes} min of tennis, ${fmt(kcal)} kcal. It's in today's log and calorie target.`;
 });
 
-$('#daytype-go').addEventListener('click', () => {
-  tab = 'plan';
-  render();
-  $('#session-title').scrollIntoView({ block: 'start' });
-});
 
 for (const b of document.querySelectorAll('[data-tab]')) {
   b.addEventListener('click', () => {
